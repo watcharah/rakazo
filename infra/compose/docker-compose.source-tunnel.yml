@@ -1,0 +1,70 @@
+# Layer after docker-compose.standalone.yml. Run from the repository root:
+#   docker compose --env-file .env.tunnel.local \
+#     -f infra/compose/docker-compose.standalone.yml \
+#     -f infra/compose/docker-compose.source-tunnel.yml build api computer
+# Then use the same arguments with `up -d --no-build`.
+# Setup and tunnel routing: docs/self-host-source-tunnel.md.
+name: rakazo-source-tunnel
+
+# Share one locally built app image across every process. Never pull a published app image.
+x-source-app: &source-app
+  image: rakazo/app:source
+  pull_policy: build
+  build:
+    context: ../..
+    dockerfile: infra/compose/Dockerfile
+    args:
+      GIT_SHA: ${GIT_SHA:-}
+
+services:
+  migrate:
+    <<: *source-app
+
+  api:
+    <<: *source-app
+
+  worker:
+    <<: *source-app
+
+  web:
+    <<: *source-app
+    environment:
+      RAKAZO_PUBLIC_URL: ${RAKAZO_PUBLIC_URL:?Set RAKAZO_PUBLIC_URL in .env.tunnel.local}
+
+  supervisor:
+    <<: *source-app
+    # This process controls the engine; SELinux hosts require this to access its socket.
+    security_opt:
+      - label=disable
+    environment:
+      RAKAZO_COMPUTER_IMAGE: rakazo/computer:source
+    volumes:
+      - ${SUPERVISOR_DATA_SOURCE:-appdata}:/data
+
+  computer:
+    image: rakazo/computer:source
+    pull_policy: build
+    build:
+      context: ../sandboxes/computer
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in .env.tunnel.local}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - app
+    depends_on:
+      web:
+        condition: service_started

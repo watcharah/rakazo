@@ -18,6 +18,8 @@ English | [简体中文](./zh-CN/self-host.md)
   run yourself ([models](./self-host-models.md)).
 - For a public host, a domain and TLS ([production deployment](./self-host-production.md)).
 
+For a source checkout behind Cloudflare Tunnel, see [Build from source with Cloudflare Tunnel](./self-host-source-tunnel.md).
+
 ## Published images (no checkout)
 
 Pull Postgres and `ghcr.io/elie222/rakazo/app` into any empty folder. No clone or image build.
