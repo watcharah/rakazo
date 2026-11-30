@@ -69,7 +69,11 @@ function showToolStep(ctx: RunContext, event: RuntimeEvent<"tool">) {
 }
 
 /** Show the tool step, stop a repeating loop, and run the tool for scripted runtimes. */
-export async function onToolCalled(ctx: RunContext, event: RuntimeEvent<"tool">): Promise<boolean> {
+export async function onToolCalled(
+  ctx: RunContext,
+  event: RuntimeEvent<"tool">,
+  execute = ctx.scripted,
+): Promise<boolean> {
   const { deps, run, runId, bot, thread } = ctx;
   const { reply } = ctx.state;
   // Preserve event ordering when the throttle still holds recent narration: the
@@ -133,7 +137,7 @@ export async function onToolCalled(ctx: RunContext, event: RuntimeEvent<"tool">)
     await stopStuckToolLoop(ctx, event.name, loopGuard.stuck ? previousRefusal : undefined);
     return true;
   }
-  if (!ctx.scripted) return false;
+  if (!execute) return false;
   const startedAt = Date.now();
   const audit = { spaceId: run.spaceId, threadId: thread.id, botId: bot.id, runId };
   try {

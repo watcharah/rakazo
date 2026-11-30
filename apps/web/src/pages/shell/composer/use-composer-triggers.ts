@@ -8,6 +8,7 @@ import type {
 } from "@rakazo/core";
 import {
   bindComposerMention,
+  chatCommandByName,
   clampMentionHighlightIndex,
   composerMentionQuery,
   composerSlashOptions,
@@ -114,10 +115,10 @@ export function useComposerTriggers({
   }
 
   /** Takes the `/query` out of the draft, keeping the words and mentions around it. */
-  function removeSlashQuery(): boolean {
+  function removeSlashQuery(replacement = ""): boolean {
     if (!slashQuery) return false;
     markEdited();
-    const removed = removeComposerSlashQuery(draft, slashQuery, mentionBindings);
+    const removed = removeComposerSlashQuery(draft, slashQuery, mentionBindings, replacement);
     commitComposition({ text: removed.text, bindings: removed.bindings });
     setSlashQuery(null);
     pendingCaret.current = { start: removed.caret, end: removed.caret };
@@ -129,6 +130,11 @@ export function useComposerTriggers({
   }
 
   function runSlashAction(action: SlashActionId) {
+    const command = chatCommandByName(action);
+    if (command) {
+      removeSlashQuery(`/${command.name} `);
+      return;
+    }
     if (removeSlashQuery()) onSlashAction?.(action);
   }
 

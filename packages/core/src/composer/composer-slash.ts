@@ -1,4 +1,5 @@
 import { graphemeSegments } from "unicode-segmenter/grapheme";
+import { CHAT_COMMANDS } from "./chat-commands.js";
 
 import type { ComposerMentionBinding } from "./composer-mention-bindings.js";
 import { updateComposerMentionBindings } from "./composer-mention-bindings.js";
@@ -8,6 +9,7 @@ export const SLASH_ACTIONS = [
   { id: "chat-settings" as const, label: "Chat Settings" },
   { id: "settings-general" as const, label: "Settings: General" },
   { id: "settings-usage" as const, label: "Settings: Usage" },
+  ...CHAT_COMMANDS.map((command) => ({ id: command.name, label: command.label })),
 ] as const;
 
 export type SlashActionId = (typeof SLASH_ACTIONS)[number]["id"];
@@ -80,7 +82,8 @@ export function composerSlashOptions<S extends { name: string; description: stri
       .slice(0, 8),
     actions: atStart
       ? SLASH_ACTIONS.filter(
-          (action) => !needle || matches(action.label) || matches(actionLabel(action)),
+          (action) =>
+            !needle || matches(action.id) || matches(action.label) || matches(actionLabel(action)),
         )
       : [],
   };
@@ -91,14 +94,15 @@ export function removeComposerSlashQuery(
   text: string,
   query: ComposerMentionQuery,
   bindings: readonly ComposerMentionBinding[],
+  replacement = "",
 ) {
   const spaced =
     text[query.end] === " " && (query.start === 0 || /\s/.test(text[query.start - 1]!));
   const removed = { start: query.start, end: query.end + (spaced ? 1 : 0) };
-  const next = text.slice(0, removed.start) + text.slice(removed.end);
+  const next = text.slice(0, removed.start) + replacement + text.slice(removed.end);
   return {
     text: next,
     bindings: updateComposerMentionBindings(text, next, bindings, { before: [removed] }),
-    caret: query.start,
+    caret: query.start + replacement.length,
   };
 }

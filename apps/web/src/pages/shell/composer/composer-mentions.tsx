@@ -9,6 +9,8 @@ import { FALLBACK_BOT_COLOR } from "../chat/chat-shared";
 
 export function slashActionLabel(id: SlashActionId) {
   switch (id) {
+    case "web_search":
+      return t`Search the web`;
     case "chat-settings":
       return t`Chat Settings`;
     case "settings-general":

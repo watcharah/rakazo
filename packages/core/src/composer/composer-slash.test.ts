@@ -11,6 +11,14 @@ import {
 describe("composerSlashOptions", () => {
   const skills = [{ id: "s1", name: "summarize", description: "Write the weekly notes" }];
   const label = (action: { label: string }) => action.label;
+  it("offers chat commands by their typed name only at the start", () => {
+    expect(composerSlashOptions({ start: 0, end: 5, query: "web_" }, [], label).actions).toEqual([
+      { id: "web_search", label: "Search the web" },
+    ]);
+    expect(composerSlashOptions({ start: 4, end: 9, query: "web_" }, [], label).actions).toEqual(
+      [],
+    );
+  });
   it("matches descriptions and offers actions only at the start of the draft", () => {
     const start = composerSlashOptions({ start: 0, end: 5, query: "week" }, skills, label);
     expect(start.skills).toEqual(skills);
@@ -23,13 +31,23 @@ describe("composerSlashOptions", () => {
       composerSlashOptions({ start: 4, end: 8, query: "sett" }, skills, label).actions,
     ).toEqual([]);
     expect(
-      composerSlashOptions({ start: 0, end: 4, query: "konf" }, skills, () => "Konfiguration")
-        .actions,
+      composerSlashOptions({ start: 0, end: 4, query: "konf" }, skills, (action) =>
+        action.label.replace("Settings", "Konfiguration"),
+      ).actions,
     ).toHaveLength(3);
   });
 });
 
 describe("removeComposerSlashQuery", () => {
+  it("completes a command and leaves the caret ready for its input", () => {
+    const next = removeComposerSlashQuery(
+      "/web_",
+      { start: 0, end: 5, query: "web_" },
+      [],
+      "/web_search ",
+    );
+    expect(next).toEqual({ text: "/web_search ", bindings: [], caret: 12 });
+  });
   it.each([
     ["hi /we there", 3, 6, "hi there"],
     ["/we there", 0, 3, "there"],

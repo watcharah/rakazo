@@ -25,6 +25,7 @@ import { failRun, handoffEndedTurn, requeueRunAfterDatabaseOutage } from "../lif
 import { searchRunTools } from "../tools/run-tool-search.js";
 import { followUpsOffered, offeredFleetTools } from "../tools/run-tool-selection.js";
 import { applyTool } from "../tools/run-tools.js";
+import { chatCommandEvents, chatCommandFromMessage } from "./chat-command.js";
 import { consumeRunEvents } from "./run-turn.js";
 import { claimRunSteering } from "./run-turn-images.js";
 import { appendToolCompletionAudit, toolCompletionOutcome } from "./tool-completion-audit.js";
@@ -64,10 +65,17 @@ export async function runModelTurn(
         }),
       )
       .catch((error: unknown) => getLogger().warn("run.prompt_version_failed", { error }));
-    const runtimeEvents = deps.runtime.run(modelTurnRequest(services, hold, turn), {
-      ...context,
-      signal: AbortSignal.any([context.signal, ctx.runtimeAbortController.signal]),
-    });
+    const request = modelTurnRequest(services, hold, turn);
+    const command =
+      hold.run.trigger === "user" && !request.turnCheckpoint && !request.resumeFromCheckpoint
+        ? chatCommandFromMessage(turn.capabilities.sourceMessage)
+        : null;
+    const runtimeEvents = command
+      ? chatCommandEvents(ctx, request, command)
+      : deps.runtime.run(request, {
+          ...context,
+          signal: AbortSignal.any([context.signal, ctx.runtimeAbortController.signal]),
+        });
     if (await consumeRunEvents(ctx, runtimeEvents)) return;
     if (await interruptedByShutdown()) return;
     await completeRun(ctx);

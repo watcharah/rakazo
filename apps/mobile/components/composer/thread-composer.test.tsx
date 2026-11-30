@@ -1401,6 +1401,16 @@ describe("thread composer isolation", () => {
     expect(roleOf(removeChip)).toBe("button");
   });
 
+  it("completes a chat command in the draft without opening settings", () => {
+    type("/web_");
+    press("Search the web");
+    expect(composer.current!.snapshot().promptText).toBe("/web_search");
+    expect(props.onSlashAction).not.toHaveBeenCalled();
+    type("/web_search technical debt");
+    expect(composer.current!.snapshot().promptText).toBe("/web_search technical debt");
+    expect(container.querySelector('[data-testid="slash-picker"]')).toBeNull();
+  });
+
   it("offers skills only mid-message and attaches a picked one without wiping the draft", () => {
     const picker = () => container.querySelector('[data-testid="slash-picker"]');
     type("Hello @He");

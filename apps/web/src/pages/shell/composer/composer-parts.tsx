@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import type { AgentSkillCatalogEntry } from "@rakazo/contracts";
 import type { ComposerMention, SLASH_ACTIONS, SlashActionId } from "@rakazo/core";
-import { mentionChipKey, truncateSlashDescription } from "@rakazo/core";
+import { chatCommandByName, mentionChipKey, truncateSlashDescription } from "@rakazo/core";
 import { Button } from "@rakazo/ui-web";
-import { ArrowUp, Box, Paperclip, Settings, Square, X } from "lucide-react";
+import { ArrowUp, Box, Paperclip, Search, Settings, Square, X } from "lucide-react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import type { PendingAttachment } from "../chat/chat-shared";
 import { MentionOptionIcon, slashActionLabel } from "./composer-mentions";
@@ -180,6 +180,8 @@ export function SlashPicker({
       ))}
       {actions.map((action, actionIndex) => {
         const label = slashActionLabel(action.id);
+        const command = chatCommandByName(action.id);
+        const Icon = command ? Search : Settings;
         const index = skills.length + actionIndex;
         return (
           <button
@@ -196,8 +198,11 @@ export function SlashPicker({
               index === activeIndex ? "bg-accent" : ""
             }`}
           >
-            <Settings size={16} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />
+            <Icon size={16} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />
             <span className="text-body text-foreground">{label}</span>
+            {command ? (
+              <span className="ms-auto text-body-sm text-muted-foreground">/{command.name}</span>
+            ) : null}
           </button>
         );
       })}

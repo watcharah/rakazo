@@ -146,6 +146,14 @@ export const areas = [
     area: "Chat",
     features: [
       {
+        id: "chat-commands",
+        name: "Run shared chat commands, including web search",
+        web: ["pages/shell/composer/composer.tsx"],
+        mobile: ["thread", "group-thread"],
+        exact: [],
+        status: "missing",
+      },
+      {
         id: "transcript",
         name: "Transcript kept live, with day stamps",
         web: ["/app/:botId"],

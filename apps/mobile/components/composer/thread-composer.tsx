@@ -14,6 +14,7 @@ import type {
 } from "@rakazo/core";
 import {
   bindComposerMention,
+  chatCommandByName,
   clampMentionHighlightIndex,
   composerMentionQuery,
   composerMentionSegments,
@@ -301,6 +302,8 @@ export function ThreadComposer({
   }, [composerMentionTargets, mentionQuery]);
   function slashActionLabel(id: SlashActionId) {
     switch (id) {
+      case "web_search":
+        return t`Search the web`;
       case "chat-settings":
         return t`Chat Settings`;
       case "settings-general":
@@ -422,9 +425,14 @@ export function ThreadComposer({
   }
 
   /** Takes the `/query` out of the draft, keeping the words and mentions around it. */
-  function removeSlashQuery(): boolean {
+  function removeSlashQuery(replacement = ""): boolean {
     if (!slashQuery) return false;
-    const next = removeComposerSlashQuery(draftRef.current, slashQuery, bindingsRef.current);
+    const next = removeComposerSlashQuery(
+      draftRef.current,
+      slashQuery,
+      bindingsRef.current,
+      replacement,
+    );
     draftRef.current = next.text;
     setDraft(next.text);
     nativeSelection.current = { start: next.caret, end: next.caret };
@@ -443,6 +451,11 @@ export function ThreadComposer({
   }
 
   function runSlashAction(action: SlashActionId) {
+    const command = chatCommandByName(action);
+    if (command) {
+      removeSlashQuery(`/${command.name} `);
+      return;
+    }
     if (removeSlashQuery()) onSlashAction(action);
   }
 
@@ -626,14 +639,19 @@ export function ThreadComposer({
               }}
             >
               <NativeSymbol
-                ios="gearshape"
-                android="settings-outline"
+                ios={chatCommandByName(action.id) ? "magnifyingglass" : "gearshape"}
+                android={chatCommandByName(action.id) ? "search-outline" : "settings-outline"}
                 size={16}
                 color={tokens.mutedForeground}
               />
               <Text style={{ color: tokens.foreground, fontSize: 14 }}>
                 {slashActionLabel(action.id)}
               </Text>
+              {chatCommandByName(action.id) ? (
+                <Text style={{ marginStart: "auto", color: tokens.mutedForeground, fontSize: 13 }}>
+                  /{action.id}
+                </Text>
+              ) : null}
             </Pressable>
           ))}
         </ScrollView>

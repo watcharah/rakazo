@@ -1265,6 +1265,22 @@ describe("Composer", () => {
     expect(onSend).toHaveBeenCalledWith("/zzz", [], expect.any(String));
   });
 
+  it("completes a web search command before sending its query", async () => {
+    const onSend = vi.fn().mockResolvedValue(true);
+    const onSlashAction = vi.fn();
+    const textarea = renderComposer(onSend, { onSlashAction });
+    type(textarea, "/web_");
+    pressEnter(textarea);
+    expect(textarea.value).toBe("/web_search ");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onSlashAction).not.toHaveBeenCalled();
+    type(textarea, "/web_search technical debt");
+    expect(container?.querySelector('[data-testid="slash-picker"]')).toBeNull();
+    pressEnter(textarea);
+    await act(async () => {});
+    expect(onSend).toHaveBeenCalledWith("/web_search technical debt", [], expect.any(String));
+  });
+
   it("keeps Enter as newline and Ctrl+Enter as send when enter-to-send is off", async () => {
     const onSend = vi.fn().mockResolvedValue(true);
     const textarea = renderComposer(onSend, {

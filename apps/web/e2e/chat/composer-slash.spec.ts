@@ -1,6 +1,19 @@
 import { expect, test } from "@playwright/test";
 import { captureScreenshot, completeOnboarding, rpc, signup } from "../helpers/helpers";
 
+test("the web search command completes in the composer", async ({ page }, testInfo) => {
+  await signup(page, `slash-search-${Date.now()}@rakazo.test`, "password12", "Search Tester");
+  await completeOnboarding(page);
+  const composer = page.getByRole("combobox", { name: /^Message/ });
+  await composer.fill("/web_");
+  await expect(page.getByRole("option", { name: "Search the web", exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "composer-web-search-command");
+  await composer.press("Enter");
+  await expect(composer).toHaveValue("/web_search ");
+  await composer.fill("/web_search technical debt");
+  await expect(page.getByTestId("slash-picker")).toHaveCount(0);
+});
+
 test("Enter picks the highlighted slash skill instead of sending", async ({ page }, testInfo) => {
   await signup(page, `slash-enter-${Date.now()}@rakazo.test`, "password12", "Slash Owner");
   await completeOnboarding(page);

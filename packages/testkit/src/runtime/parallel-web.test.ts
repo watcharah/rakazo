@@ -24,6 +24,7 @@ function executorFixture(
   runtime: AgentRuntime,
   disabledBuiltinTools: string[] = [],
   result?: unknown,
+  prompt?: string,
 ) {
   const peer = parallelMcpFixture({ result });
   const run = {
@@ -35,6 +36,7 @@ function executorFixture(
     userId: "user",
     status: "queued",
     trigger: "user",
+    sourceMessageId: prompt ? "source-message" : null,
     leaseFence: 0,
   };
   const prisma = {
@@ -73,11 +75,22 @@ function executorFixture(
     },
     thread: { findUniqueOrThrow: async () => ({ id: "thread", groupId: null }) },
     steeringMessage: { findMany: async () => [] },
-    message: { findMany: async () => [] },
+    message: {
+      findMany: async () => [],
+      findFirst: async () => null,
+      findUnique: vi.fn(
+        async (): Promise<{ id: string; role: string; threadId: string; blocks: unknown }> => ({
+          id: "source-message",
+          role: "user",
+          threadId: "thread",
+          blocks: [{ kind: "text", text: prompt ?? "Research the question and read its source" }],
+        }),
+      ),
+    },
     task: {
       findUniqueOrThrow: async () => ({
         id: "task",
-        prompt: "Research the question and read its source",
+        prompt: prompt ?? "Research the question and read its source",
       }),
     },
     connection: { findMany: async () => [] },
@@ -127,6 +140,120 @@ function executorFixture(
 }
 
 describe("Parallel through the ordinary bot caller", () => {
+  it("runs a chat command before asking the model to answer", async () => {
+    const prompts: string[] = [];
+    const runtime = {
+      describe: () => ({ capabilities: { scripted: false } }),
+      run: async function* (request: AgentRunRequest) {
+        prompts.push(request.prompt);
+        expect(fixture.peer.calls.map((call) => call.name)).toEqual(["web_search"]);
+        yield { type: "done" as const, text: "Found the source." };
+      },
+    } as unknown as AgentRuntime;
+    const fixture = executorFixture(
+      runtime,
+      [],
+      undefined,
+      "/web_search technical debt\n[Attached file context]",
+    );
+    fixture.prisma.message.findUnique.mockResolvedValue({
+      id: "source-message",
+      role: "user",
+      threadId: "thread",
+      blocks: [{ kind: "text", text: "/web_search technical debt" }],
+    });
+    await fixture.execute();
+    expect(fixture.peer.calls[0]).toMatchObject({
+      name: "web_search",
+      arguments: { objective: "technical debt" },
+    });
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain("Useful evidence");
+    expect(fixture.finalizeRun).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "completed" }),
+    );
+  });
+
+  it("keeps a disabled command from reaching the search provider", async () => {
+    const runtime = {
+      describe: () => ({ capabilities: { scripted: false } }),
+      run: async function* (request: AgentRunRequest) {
+        expect(request.prompt).toContain("This tool is disabled for this bot.");
+        yield { type: "done" as const, text: "Search is disabled." };
+      },
+    } as unknown as AgentRuntime;
+    const fixture = executorFixture(
+      runtime,
+      ["web_search"],
+      undefined,
+      "/web_search technical debt",
+    );
+    await fixture.execute();
+    expect(fixture.peer.fetch).not.toHaveBeenCalled();
+    expect(fixture.finalizeRun).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "completed" }),
+    );
+  });
+
+  it("asks for command input without running a search or model", async () => {
+    const run = vi.fn();
+    const runtime = {
+      describe: () => ({ capabilities: { scripted: false } }),
+      run,
+    } as unknown as AgentRuntime;
+    const fixture = executorFixture(runtime, [], undefined, "/web_search");
+    await fixture.execute();
+    expect(run).not.toHaveBeenCalled();
+    expect(fixture.peer.fetch).not.toHaveBeenCalled();
+    expect(fixture.finalizeRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: "completed",
+        blocks: [{ kind: "text", text: "Usage: /web_search <query>" }],
+      }),
+    );
+  });
+
+  it("does not dispatch a command from a bot-authored message", async () => {
+    const runtime = {
+      describe: () => ({ capabilities: { scripted: false } }),
+      run: async function* () {
+        yield { type: "done" as const, text: "A bot message is not a chat command." };
+      },
+    } as unknown as AgentRuntime;
+    const fixture = executorFixture(runtime, [], undefined, "/web_search technical debt");
+    fixture.prisma.message.findUnique.mockResolvedValue({
+      id: "source-message",
+      role: "bot",
+      threadId: "thread",
+      blocks: [],
+    });
+    await fixture.execute();
+    expect(fixture.peer.fetch).not.toHaveBeenCalled();
+    expect(fixture.finalizeRun).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "completed" }),
+    );
+  });
+
+  it("does not dispatch a command when part of its source message was dropped", async () => {
+    const runtime = {
+      describe: () => ({ capabilities: { scripted: false } }),
+      run: async function* () {
+        yield { type: "done" as const, text: "Message could not be read in full." };
+      },
+    } as unknown as AgentRuntime;
+    const fixture = executorFixture(runtime, [], undefined, "/web_search technical debt");
+    fixture.prisma.message.findUnique.mockResolvedValue({
+      id: "source-message",
+      role: "user",
+      threadId: "thread",
+      blocks: [{ kind: "text", text: "/web_search technical debt" }, null],
+    });
+    await fixture.execute();
+    expect(fixture.peer.fetch).not.toHaveBeenCalled();
+    expect(fixture.finalizeRun).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "completed" }),
+    );
+  });
   it.each(
     ["scripted", "openrouter", "anthropic"].flatMap((provider) =>
       [undefined, "", "   ", "fixture-openrouter-key"].map((key) => ({ provider, key })),
