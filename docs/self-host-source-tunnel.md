@@ -82,6 +82,11 @@ as the existing deployment. The script checks for its containers, builds the sha
 once and the computer image, then updates services and waits for health checks. A failed build
 stops before services are updated. It retains `.env.tunnel.local`, data and secrets volumes.
 
+Before building, it requires at least **20GiB free** on the engine's image filesystem. The check
+runs in a temporary container from the deployment's existing image, so it reads the Linux
+engine's disk on Ubuntu or the VM's disk with Podman on macOS. It stops if storage cannot be
+checked. Larger or uncached builds can need more space.
+
 Running bot computers use an updated computer image after you stop and reopen them in the app.
 
 Use the same `--env-file` and both `-f` arguments for every Compose command. For example:

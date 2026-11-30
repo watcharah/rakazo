@@ -41,6 +41,30 @@ if [[ -z "$existing" ]]; then
   exit 1
 fi
 
+echo "Checking free space in $engine image storage..."
+supervisor="$("${compose[@]}" ps --all --quiet supervisor)"
+if [[ -z "$supervisor" ]]; then
+  echo "Cannot check engine storage without the existing supervisor image." >&2
+  exit 1
+fi
+image="$("$engine" inspect --format '{{.Image}}' "$supervisor")"
+# A container's root filesystem reports the engine's storage, including a remote VM's disk.
+if ! free_gib="$("$engine" run --rm --pull never --network none --read-only --entrypoint node "$image" -e '
+  const { statfsSync } = require("node:fs");
+  const disk = statfsSync("/", { bigint: true });
+  process.stdout.write(String(disk.bavail * disk.bsize / (1024n ** 3n)));
+')" || [[ ! "$free_gib" =~ ^[0-9]+$ ]]; then
+  echo "Could not read free space in $engine image storage. Stopping before build." >&2
+  exit 1
+fi
+min_free_gib=20
+if ((free_gib < min_free_gib)); then
+  echo "Only ${free_gib}GiB free in $engine image storage; updates need at least ${min_free_gib}GiB." >&2
+  echo "Free unused build cache or increase the engine's disk size, then retry." >&2
+  exit 1
+fi
+echo "Engine storage: ${free_gib}GiB free (minimum ${min_free_gib}GiB)."
+
 echo "Building source images..."
 # The app processes share one image; serialize the two builds to keep memory bounded.
 COMPOSE_PARALLEL_LIMIT=1 "${compose[@]}" build api computer
