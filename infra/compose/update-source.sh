@@ -20,7 +20,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 if [[ ! -f .env.tunnel.local ]]; then
-  echo "Missing .env.tunnel.local. Use the existing deployment's environment file." >&2
+  echo "Missing .env.tunnel.local. Copy infra/compose/.env.tunnel.example and set the URL and tunnel token." >&2
   exit 1
 fi
 if ! command -v "$engine" >/dev/null 2>&1; then
@@ -34,25 +34,17 @@ compose=(
   -f infra/compose/docker-compose.source-tunnel.yml
 )
 
+# API and worker always use appdata. A path copied from another engine would split their data.
+export SUPERVISOR_DATA_SOURCE=appdata
 "${compose[@]}" config --quiet
-existing="$("${compose[@]}" ps --all --quiet)"
-if [[ -z "$existing" ]]; then
-  echo "No existing source-tunnel deployment found on $engine. Use its original engine." >&2
-  exit 1
-fi
-
 echo "Checking free space in $engine image storage..."
-supervisor="$("${compose[@]}" ps --all --quiet supervisor)"
-if [[ -z "$supervisor" ]]; then
-  echo "Cannot check engine storage without the existing supervisor image." >&2
-  exit 1
+image="$("${compose[@]}" config --images data-init)"
+if ! "$engine" image inspect "$image" >/dev/null 2>&1; then
+  "$engine" pull "$image"
 fi
-image="$("$engine" inspect --format '{{.Image}}' "$supervisor")"
 # A container's root filesystem reports the engine's storage, including a remote VM's disk.
-if ! free_gib="$("$engine" run --rm --pull never --network none --read-only --entrypoint node "$image" -e '
-  const { statfsSync } = require("node:fs");
-  const disk = statfsSync("/", { bigint: true });
-  process.stdout.write(String(disk.bavail * disk.bsize / (1024n ** 3n)));
+if ! free_gib="$("$engine" run --rm --pull never --network none --read-only --entrypoint sh "$image" -c '
+  df -Pk / | awk "NR == 2 { print int(\$4 / 1048576) }"
 ')" || [[ ! "$free_gib" =~ ^[0-9]+$ ]]; then
   echo "Could not read free space in $engine image storage. Stopping before build." >&2
   exit 1
@@ -69,6 +61,21 @@ echo "Building source images..."
 # The app processes share one image; serialize the two builds to keep memory bounded.
 COMPOSE_PARALLEL_LIMIT=1 "${compose[@]}" build api computer
 
-echo "Updating services and waiting for health checks..."
+echo "Pulling missing service images..."
+"${compose[@]}" pull --ignore-buildable --policy missing
+
+if [[ "$engine" == podman ]]; then
+  # Bind the same data so bot homes work without named-volume subpath support.
+  echo "Preparing Podman bot home storage..."
+  "${compose[@]}" create --no-build --pull never data-init
+  data_init="$("${compose[@]}" ps --all --quiet data-init)"
+  SUPERVISOR_DATA_SOURCE="$("$engine" inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$data_init")"
+  if [[ "$SUPERVISOR_DATA_SOURCE" != /* ]]; then
+    echo "Could not locate the appdata volume. Stopping before starting services." >&2
+    exit 1
+  fi
+fi
+
+echo "Starting services and waiting for health checks..."
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
-echo "Updated using the existing data and secrets volumes."
+echo "Source deployment is ready. Data and secrets are stored in persistent volumes."

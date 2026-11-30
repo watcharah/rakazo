@@ -1,8 +1,10 @@
 # Build from source with Cloudflare Tunnel
 
-Run the current checkout with Docker Engine 26+ and the Compose plugin. The app and bot computer
-images build locally using the existing Dockerfiles; Node.js and pnpm are only needed inside
-the images. Cloudflare Tunnel provides the public HTTPS address.
+Run the current checkout with Docker Engine 26+ and the Compose plugin on Ubuntu, Docker
+Desktop on macOS, or Podman on macOS with a Compose provider. Start the engine before running
+the script. The app and bot computer images build locally using the existing Dockerfiles;
+Node.js and pnpm are only needed inside the images. Cloudflare Tunnel provides the public
+HTTPS address.
 
 ## Configure
 
@@ -31,16 +33,17 @@ empty so the route covers the whole app. The service address uses Docker's servi
 
 ## Build and start
 
-```bash
-docker compose --env-file .env.tunnel.local \
-  -f infra/compose/docker-compose.standalone.yml \
-  -f infra/compose/docker-compose.source-tunnel.yml \
-  build api computer
+The same command installs a new deployment or updates an existing one. For Docker on Ubuntu
+or macOS:
 
-docker compose --env-file .env.tunnel.local \
-  -f infra/compose/docker-compose.standalone.yml \
-  -f infra/compose/docker-compose.source-tunnel.yml \
-  up -d --no-build
+```bash
+bash infra/compose/update-source.sh docker
+```
+
+For Podman:
+
+```bash
+bash infra/compose/update-source.sh podman
 ```
 
 Open the HTTPS URL after the containers finish starting. The first build downloads dependencies
@@ -59,15 +62,11 @@ Local bot computers use the existing supervisor, which has access to the host's 
 The supervisor runs without SELinux label separation to access that socket on SELinux hosts.
 Other containers keep their labels.
 
-If the engine does not support named-volume subpaths, set `SUPERVISOR_DATA_SOURCE` in
-`.env.tunnel.local` to the existing appdata volume's mountpoint:
-
-```bash
-docker volume inspect rakazo-source-tunnel_appdata --format '{{.Mountpoint}}'
-```
-
-This changes only the supervisor's mount to a bind mount of the same data. Each computer still
-receives only its own home directory. The API and worker keep using the appdata volume.
+The script makes the supervisor use the same appdata as the API and worker. Docker uses the
+named volume. Podman binds the current volume's mountpoint so bot homes work without
+named-volume subpaths. The script overrides an old `SUPERVISOR_DATA_SOURCE` for that run,
+keeping paths copied from another machine out of the deployment. The environment file is
+preserved. Each computer still receives only its own home directory.
 
 ## Manage
 
@@ -78,14 +77,16 @@ bash infra/compose/update-source.sh docker
 ```
 
 For a Podman deployment, use `bash infra/compose/update-source.sh podman`. Use the same engine
-as the existing deployment. The script checks for its containers, builds the shared app image
-once and the computer image, then updates services and waits for health checks. A failed build
-stops before services are updated. It retains `.env.tunnel.local`, data and secrets volumes.
+as the existing deployment to keep its data. The script builds the shared app image once and
+the computer image, pulls missing service images, then starts services and waits for health
+checks. App and computer images always come from the local build. A failed build stops before
+services are updated. It retains `.env.tunnel.local`, data and secrets volumes.
 
 Before building, it requires at least **20GiB free** on the engine's image filesystem. The check
-runs in a temporary container from the deployment's existing image, so it reads the Linux
-engine's disk on Ubuntu or the VM's disk with Podman on macOS. It stops if storage cannot be
-checked. Larger or uncached builds can need more space.
+runs in a temporary container from the small helper image configured for `data-init`, pulling
+it if missing. It reads the Linux engine's disk on Ubuntu or the VM's disk on macOS, including
+on the first installation. It stops if storage cannot be checked. Larger or uncached builds
+can need more space.
 
 Running bot computers use an updated computer image after you stop and reopen them in the app.
 
@@ -98,7 +99,7 @@ docker compose --env-file .env.tunnel.local \
   logs --tail=100 cloudflared web api
 ```
 
-After changing source code, repeat both build and start commands above. To stop, use `down`
+After changing source code, run the script again. To stop, use `down`
 with the same file arguments; keep the volumes so the next start retains your data and
 encryption keys. `down -v` deletes them.
 
