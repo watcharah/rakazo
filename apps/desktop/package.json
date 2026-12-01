@@ -21,7 +21,8 @@
   "dependencies": {
     "@sentry/electron": "8.3.0",
     "electron-updater": "6.8.12",
-    "koffi": "3.3.7"
+    "koffi": "3.3.7",
+    "node-pty": "1.1.0"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
@@ -54,6 +55,9 @@
     "files": [
       "dist/**/*",
       "package.json"
+    ],
+    "asarUnpack": [
+      "**/node-pty/**"
     ],
     "extraResources": [
       {

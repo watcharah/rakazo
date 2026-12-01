@@ -55,6 +55,7 @@ describe("desktop preload bridge", () => {
     expect(bridge.platform).toBe("linux");
     expect(Object.keys(bridge).sort()).toEqual([
       "appIcon",
+      "aside",
       "badge",
       "clipboard",
       "computer",

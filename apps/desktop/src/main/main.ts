@@ -30,6 +30,7 @@ import { createBrowserAuthHandlers } from "./auth/browser-auth.js";
 import { chooseLinuxKeyring, deviceTokenCipher } from "./auth/device-token-cipher.js";
 import { associatedPasskeyRpIds } from "./auth/passkeys.js";
 import { installSessionPermissions } from "./auth/session-permissions.js";
+import { registerAside } from "./builtins/aside/aside-ipc.js";
 import { appWindowTargets, desktop, permissionTarget } from "./desktop-state.js";
 import { createUserDeviceAccess, deviceName } from "./devices/user-device.js";
 import { createLocaleHandler, errorDetail, startDesktopLocale, t, withDetail } from "./i18n.js";
@@ -897,6 +898,7 @@ app.whenReady().then(async () => {
     showSetupWindow();
   });
   registerWindowControls();
+  registerAside();
   const updateState = () => desktop.desktopUpdater.state();
   handleIpc("desktop.update.state", updateState, updateState);
   handleIpc("desktop.update.check", () => desktop.desktopUpdater.check(true), updateState);

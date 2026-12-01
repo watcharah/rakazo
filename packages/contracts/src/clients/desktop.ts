@@ -1,4 +1,5 @@
 import type { PageAbility } from "../artifacts/page-abilities.js";
+import type { DesktopAside } from "../builtins/aside/native-contract.js";
 import type { AppIcon } from "./app-icons.js";
 
 /**
@@ -108,6 +109,8 @@ export interface RakazoDesktopPageAppInstall extends RakazoDesktopPageApp {
 }
 
 export interface RakazoDesktop {
+  /** Native browser panes and local terminals; absent on older desktop releases. */
+  aside?: DesktopAside;
   /** Optional for older desktop releases. Returns false when the native write is refused. */
   clipboard?: {
     writeText: (text: string) => Promise<boolean>;

@@ -12,6 +12,7 @@ import {
   SecretHttpRequest,
 } from "@rakazo/contracts";
 import { z } from "zod";
+import { pageDocumentToolFields } from "../builtins/aside/page-document.tool-definition.js";
 import { messageUserMaxLength } from "../runs/lifecycle/user-progress.js";
 import { allowPrivateHttpSecretOrigins } from "../secrets/bot-secrets.js";
 
@@ -263,6 +264,7 @@ export const conversationTools: ConnectorTool[] = [
         pageId: { type: "string", description: "The page to read or update." },
         title: { type: "string", description: "Page title; required for a new page." },
         source: { type: "string", description: "The whole page as JSX." },
+        ...pageDocumentToolFields,
         edits: {
           type: "array",
           description: "Changes to the current source; each find must occur exactly once.",

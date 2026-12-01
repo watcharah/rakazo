@@ -1,5 +1,6 @@
 import type { PageVisibility } from "@rakazo/contracts";
 import { PAGE_LIST_MAX_LIMIT, PAGE_TITLE_MAX_LENGTH } from "@rakazo/contracts";
+import { pageDocumentSource } from "@rakazo/core/builtins/aside";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TOOL_RESULT_TEXT_LIMIT } from "../../runtime/pi/pi-runtime-limits.js";
@@ -19,7 +20,7 @@ const source = (heading: string) =>
 
 function context(
   tx: Record<string, unknown>,
-  existing?: { currentVersion: number; visibility?: PageVisibility },
+  existing?: { currentVersion: number; visibility?: PageVisibility; source?: string },
   secrets: string[] = [],
   skipApprovals = false,
 ) {
@@ -32,7 +33,7 @@ function context(
               title: "Plan",
               visibility: existing.visibility ?? "private",
               currentVersion: existing.currentVersion,
-              versions: [{ source: source("Plan") }],
+              versions: [{ source: existing.source ?? source("Plan") }],
             }
           : null,
       ),
@@ -64,6 +65,48 @@ const request = (args: Record<string, unknown>, nextApprovedTool?: string) =>
   };
 
 describe("save_page", () => {
+  it("reads the user's editable document as a structured tree", async () => {
+    const document = { type: "doc", content: [{ type: "paragraph" }] };
+    const result = await pageTools.save_page!(
+      context({}, { currentVersion: 2, source: pageDocumentSource("Plan", document) }),
+      call({ pageId: "page-1" }),
+    );
+    expect(result).toEqual(expect.objectContaining({ document, version: 2 }));
+  });
+
+  it("keeps the user's newer document when a bot sends an older version", async () => {
+    const document = { type: "doc", content: [{ type: "paragraph" }] };
+    const ctx = context({}, { currentVersion: 2, source: pageDocumentSource("Plan", document) });
+    expect(
+      await pageTools.save_page!(ctx, call({ pageId: "page-1", version: 1, document })),
+    ).toEqual(expect.objectContaining({ unchanged: true }));
+  });
+
+  it("saves a bot's document edit through the normal versioned page write", async () => {
+    const document = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Updated" }] }],
+    };
+    const tx = {
+      page: {
+        updateMany: vi.fn(async () => ({ count: 1 })),
+        findUniqueOrThrow: vi.fn(async () => ({ title: "Plan" })),
+      },
+      pageVersion: { create: vi.fn() },
+    };
+    const ctx = context(tx, {
+      currentVersion: 2,
+      source: pageDocumentSource("Plan", { type: "doc", content: [{ type: "paragraph" }] }),
+    });
+    await pageTools.save_page!(ctx, call({ pageId: "page-1", version: 2, document }));
+    expect(tx.pageVersion.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        pageId: "page-1",
+        version: 3,
+        source: pageDocumentSource("Plan", document),
+      }),
+    });
+  });
   beforeEach(() => publishMessage.mockReset());
 
   it("keeps a saved page when its chat card cannot be posted, and says how to link it", async () => {

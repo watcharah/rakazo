@@ -10,6 +10,7 @@ import { Plus } from "lucide-react";
 import type { Ref } from "react";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useAsideBuiltin } from "../builtins/aside/use-aside-builtin";
 import { CallCard } from "../components/call/CallCard";
 import { IncomingCall } from "../components/call/IncomingCall";
 import { ComputerUpdateProgress } from "../components/computers/ComputerUpdateProgress";
@@ -187,7 +188,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const isMobileSidebar = useIsMobile();
   const [panelCoversChat, setPanelCoversChat] = useState(false);
   const [panelOverlays, setPanelOverlays] = useState(false);
-  const pages = usePagesForChat();
   const sidebar = useSidebarView({
     userId,
     isMobile: isMobileSidebar,
@@ -210,6 +210,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   );
   const computerState = useComputerState({ rpc, panel, activeId: active?.id, activeBotId });
   const { computerOpen, setComputerOpen, commitComputer } = computerState;
+  const desktopAside = useAsideBuiltin(rightPanel, bootstrapMe, active, activeGroup, computerOpen);
+  const pages = usePagesForChat(desktopAside.openPage);
   useReportedUiLocale(rpc, bootstrapMe?.locale);
   const dialogs = useShellDialogs();
   const openSpaceChatRef = useRef<(spaceId: string, path: string) => void>(() => {});
@@ -752,6 +754,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             onTogglePanel={toggleChatPanel}
             onCall={openCall}
             onOpenComputer={openComputer}
+            actions={desktopAside.action}
           />
         }
         composer={
@@ -837,7 +840,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
         )}
       </ChatColumn>
 
-      <PageViewHost />
+      <PageViewHost actions={desktopAside.pageActions} />
       <CallCard onSettings={() => openSettings("voice")} />
       <IncomingCall
         bots={bootstrapMe?.phoneCallsEnabled ? bots : []}
@@ -846,6 +849,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       />
 
       <ShellSidePanel
+        extension={desktopAside.panel}
         rpc={rpc}
         panel={panel}
         setPanel={setPanel}

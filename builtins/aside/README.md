@@ -1,0 +1,31 @@
+# Aside built-in
+
+Pages beside the chat on web and desktop. The desktop bridge adds embedded websites and local terminals. Documents use the existing Page records, ownership, versions, sharing and live notifications. No database migration or provider configuration is required.
+
+## Feature code
+
+| Runtime | Directory |
+| --- | --- |
+| Web and Electron UI | `apps/web/src/builtins/aside/` |
+| Electron main and terminal worker | `apps/desktop/src/main/builtins/aside/` |
+| Native build preparation | `apps/desktop/scripts/builtins/aside.mjs` |
+| API routes and document persistence | `apps/api/src/builtins/aside/` |
+| Contracts | `packages/contracts/src/builtins/aside/` |
+| Document source and reader | `packages/core/src/builtins/aside/` |
+| Bot tool fields | `packages/adapters/src/builtins/aside/` |
+
+The shared packages expose this module through `@rakazo/contracts/builtins/aside` and `@rakazo/core/builtins/aside`, keeping its exports out of their main barrels.
+
+Saved pages open directly in the aside from the chat's cards and page lists. Expand the panel for more room, then restore it beside the chat. Explicit full-screen links still offer **Open in side panel**. Both sizes use the shared Page reader and toolbar, including sharing, review, reader state and interactive page actions. Editable documents can switch between reading and editing in the same tab.
+
+## Upstream integration points
+
+The chat shell calls `useAsideBuiltin` and supplies its header action, side panel extension and page actions to small render slots. Those slots contain no feature implementation. The API and RPC contract compose the document routes through object spreads. The existing `save_page` tool reads and writes editable documents while keeping its normal ownership and approval checks.
+
+Electron registers the native implementation from `main.ts`. Its channels stay in the required central IPC map, and its methods stay in the sandboxed preload, which cannot import other local modules. The desktop build calls `buildDesktopAside`; terminal native code runs in its own utility process.
+
+When rebasing a fork, keep these integration points and dependency entries, then carry the feature directories as a unit. Do not copy the surrounding upstream shell, routes, preload or tool implementation over newer versions.
+
+## Verification
+
+Feature unit tests live beside the modules. Web UI coverage is in `apps/web/e2e/shell/aside-pages.spec.ts`; native terminal coverage is in the desktop smoke suite. Leave the browser and Electron E2E suites to CI as described in `AGENTS.md`.

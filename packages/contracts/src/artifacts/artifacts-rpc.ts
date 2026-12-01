@@ -1,5 +1,6 @@
 import { eventIterator, oc } from "@orpc/contract";
 import * as z from "zod";
+import { pageDocumentRpc } from "../builtins/aside/page-document-rpc.js";
 import { hasNoNulByte, Id, NO_NUL_MESSAGE } from "../ids.js";
 import { botId } from "../rpc/inputs.js";
 import {
@@ -153,6 +154,7 @@ export const artifactsRpc = {
   },
   /** Pages bots built for the caller in this Space. */
   pages: {
+    ...pageDocumentRpc,
     /** Pinned first, then most recently updated. */
     list: oc
       .input(

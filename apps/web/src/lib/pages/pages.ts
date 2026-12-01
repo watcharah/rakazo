@@ -267,6 +267,7 @@ export function createPageSession() {
   let opener: { element: HTMLElement; ring: boolean } | null = null;
   let shareRequest: string | null = null;
   let dock: Dock = { node: null, page: null };
+  let asidePage: Dock["page"] = null;
   const dockListeners = new Set<() => void>();
   const replyListeners = new Set<(text: string) => void>();
   return {
@@ -310,10 +311,13 @@ export function createPageSession() {
       },
       get: () => dock,
     },
+    setAsidePage(page: Dock["page"]) {
+      asidePage = page;
+    },
     /** A page's reply button hands its text to the chat's composer; the user still sends it. */
     offerReply(text: unknown) {
       const clean = pageReplyText(text);
-      if (!clean || !dock.page) return;
+      if (!clean || (!dock.page && !asidePage)) return;
       for (const listener of replyListeners) listener(clean);
     },
     subscribeReply(listener: (text: string) => void) {
@@ -328,7 +332,7 @@ export function createPageSession() {
       messages: readonly { id: string; blocks: readonly MessageBlock[] }[],
       chosenReplyId?: string,
     ): { text: string; replyToMessageId?: string } {
-      return pageReply(text, messages, dock.page, chosenReplyId);
+      return pageReply(text, messages, dock.page ?? asidePage, chosenReplyId);
     },
   };
 }
@@ -351,8 +355,8 @@ export function usePageSession(): PageSession | null {
   return useContext(PagesContext)?.session ?? null;
 }
 
-/** Opens a page by URL, remembering what opened it so focus can go back there. */
-export function usePagesForChat(): Pages {
+/** Opens a page in the chat's reader, remembering where focus should return. */
+export function usePagesForChat(openInPanel?: (pageId: string) => void): Pages {
   const [session] = useState(createPageSession);
   const [, setSearchParams] = useSearchParams();
   const queries = useSpaceQueries();
@@ -364,13 +368,17 @@ export function usePagesForChat(): Pages {
       if (errorCode(known?.error) === "NOT_FOUND") return;
       session.rememberOpener();
       session.askShare(options?.share ? pageId : null);
+      if (openInPanel && !options?.share) {
+        openInPanel(pageId);
+        return;
+      }
       setSearchParams((current) => {
         const next = new URLSearchParams(current);
         next.set(PAGE_PARAM, pageId);
         return next;
       });
     },
-    [session, setSearchParams, queries, queryClient],
+    [session, setSearchParams, queries, queryClient, openInPanel],
   );
   return useMemo(() => ({ open, session }), [open, session]);
 }

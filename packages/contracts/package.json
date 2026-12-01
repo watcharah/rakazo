@@ -40,7 +40,8 @@
       "types": "./src/clients/content-security-policy.ts",
       "development": "./src/clients/content-security-policy.ts",
       "default": "./src/clients/content-security-policy.ts"
-    }
+    },
+    "./builtins/aside": "./src/builtins/aside/index.ts"
   },
   "scripts": {
     "check": "tsrs --noEmit -p tsconfig.json",

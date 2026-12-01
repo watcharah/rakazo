@@ -3,6 +3,7 @@ import type { Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
 import { MEETING_CALENDAR_RETURN_PARAM } from "@rakazo/contracts";
 import { BotAvatar, Button, GroupAvatar } from "@rakazo/ui-web";
 import { Gift, Menu, Phone, Video } from "lucide-react";
+import type { ReactNode } from "react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useBilling } from "../../../components/billing/SubscriptionGate";
@@ -29,6 +30,7 @@ export function ChatHeader({
   onTogglePanel,
   onCall,
   onOpenComputer,
+  actions,
 }: {
   inGroup: boolean;
   active: Bot | undefined;
@@ -44,6 +46,7 @@ export function ChatHeader({
   onTogglePanel: () => void;
   onCall: (bot: Bot) => void;
   onOpenComputer?: (botId: string) => Promise<boolean>;
+  actions?: ReactNode;
 }) {
   const { t } = useLingui();
   const referral = useBilling().status?.referral;
@@ -102,6 +105,7 @@ export function ChatHeader({
         <div />
       )}
       <div className="flex items-center justify-self-end gap-2">
+        {actions}
         {!inGroup && active && onOpenComputer ? (
           <OpenBrowserButton key={active.id} botId={active.id} onOpenComputer={onOpenComputer} />
         ) : null}

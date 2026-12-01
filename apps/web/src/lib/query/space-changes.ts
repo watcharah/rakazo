@@ -40,6 +40,7 @@ const READS: Record<ReadChangeKind, readonly Procedure[]> = {
   ],
   artifacts: [["artifacts", "listSpace"]],
   pages: [
+    ["pages", "document"],
     ["pages", "get"],
     ["pages", "list"],
     ["pageReviews", "get"],

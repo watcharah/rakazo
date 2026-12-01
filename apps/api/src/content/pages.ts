@@ -17,6 +17,7 @@ import {
   pageShareUrl,
 } from "@rakazo/contracts";
 import { ClientError, escapeSearchWildcards } from "@rakazo/core";
+import { readPageDocument } from "@rakazo/core/builtins/aside";
 import type {
   PageShareSecret,
   Prisma,
@@ -220,7 +221,7 @@ export async function getPage(
   const [stored, owner, readerState] = await Promise.all([
     deps.prisma.pageVersion.findUnique({
       where: { pageId_version: { pageId: row.id, version } },
-      select: { id: true, code: true, images: true, abilities: true },
+      select: { id: true, source: true, code: true, images: true, abilities: true },
     }),
     deps.prisma.user.findUnique({
       where: { id: actor.userId },
@@ -233,6 +234,7 @@ export async function getPage(
       : undefined,
   ]);
   if (!stored) throw new IsolationError();
+  const document = typeof stored.source === "string" ? readPageDocument(stored.source) : null;
   return {
     ...pageSummary(row),
     version,
@@ -248,6 +250,7 @@ export async function getPage(
         })
       : null,
     ...(readerState ? { readerState } : {}),
+    ...(document ? { document } : {}),
   };
 }
 

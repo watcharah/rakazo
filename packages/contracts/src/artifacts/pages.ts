@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { PageDocumentSchema } from "../builtins/aside/page-document.js";
 import { Id, IsoDate } from "../ids.js";
 import { PageAbilitiesSchema } from "./page-abilities.js";
 import { PageStateSchema } from "./page-reader-state.js";
@@ -91,6 +92,7 @@ export const PageDetailSchema = z.strictObject({
   /** Set while anyone with the link can open the page. */
   shareUrl: z.string().nullable(),
   readerState: PageStateSchema.optional(),
+  document: PageDocumentSchema.optional(),
 });
 export type PageDetail = z.infer<typeof PageDetailSchema>;
 

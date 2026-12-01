@@ -9,6 +9,7 @@ import { RoutineEditor } from "../routines/RoutineEditor";
 import type { RoutineList } from "../routines/RoutineList";
 import { CreateGroupForm, GroupSettings } from "../space/GroupPanel";
 import { BotSettings } from "./bots/bot-panel";
+import type { SidePanelExtension } from "./resizable-side-panel";
 import { ResizableSidePanel } from "./resizable-side-panel";
 import type { Panel } from "./right-panel-state";
 import { firstThreadRoute } from "./use-shell-navigation";
@@ -37,6 +38,7 @@ export function ShellSidePanel({
   discardChatAttachments,
   onCoversChat,
   onOverlays,
+  extension,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
   panel: Panel;
@@ -61,9 +63,10 @@ export function ShellSidePanel({
   discardChatAttachments: (threadKey: string) => void;
   onCoversChat: (covers: boolean) => void;
   onOverlays: (overlays: boolean) => void;
+  extension?: SidePanelExtension;
 }) {
   const { t } = useLingui();
-  const open = Boolean(panel && (active || activeGroup));
+  const open = Boolean(extension?.active || (panel && (active || activeGroup)));
   const botView = panel === "routines" || panel === "pages" || panel === "settings" ? panel : null;
 
   async function createGroup(input: { name: string; botIds: string[] }) {
@@ -82,9 +85,11 @@ export function ShellSidePanel({
       panel={panel ?? "closed"}
       onCoversChat={onCoversChat}
       onOverlays={onOverlays}
+      expanded={Boolean(extension?.active && extension.expanded)}
       onEscape={panel === "settings" && !computerOpen ? () => setPanel(null) : undefined}
     >
-      {open ? (
+      {extension?.content}
+      {open && !extension?.active ? (
         <div className="rk-scroll h-full w-full overflow-y-auto px-5 pt-3.5 pb-[17px]">
           {!(botView && active) &&
           panel !== "routine" &&

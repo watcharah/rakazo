@@ -35,6 +35,8 @@ export function PageView({
   returnFocus,
   compact = false,
   notice = null,
+  inline = false,
+  printable = true,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -57,6 +59,8 @@ export function PageView({
   compact?: boolean;
   /** Said in place of the page when it could not be opened. */
   notice?: ReactNode;
+  inline?: boolean;
+  printable?: boolean;
 }) {
   const { t } = useLingui();
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -80,6 +84,40 @@ export function PageView({
           ? DARWIN_WINDOW_CONTROLS_WIDTH_PX + closeLeadingInsetPx
           : closeLeadingInsetPx,
       };
+  if (inline) {
+    return (
+      <section
+        aria-label={title || t`Page`}
+        className="flex min-h-0 flex-1 flex-col bg-card print:block print:h-auto print:overflow-visible"
+        data-page-print={printable || undefined}
+      >
+        <div className="flex flex-wrap items-center justify-end gap-1.5 border-b border-border p-2 print:hidden">
+          {drawing.drawn && !drawing.stalled && notice === null ? (
+            <DownloadPdfButton className={control} labelClassName="sr-only" />
+          ) : null}
+          {share}
+        </div>
+        {titleError ? (
+          <p role="alert" className="px-3 text-label text-destructive print:hidden">
+            {titleError}
+          </p>
+        ) : null}
+        <div className="relative min-h-0 flex-1 print:static print:h-auto">
+          {notice ?? (
+            <PageDrawing
+              drawing={drawing}
+              title={title}
+              onReply={onReply}
+              onAsk={onAsk}
+              onSections={onSections}
+              onSaveState={onSaveState}
+              onClose={() => onOpenChange(false)}
+            />
+          )}
+        </div>
+      </section>
+    );
+  }
   return (
     <Dialog
       open={open}
@@ -111,7 +149,7 @@ export function PageView({
         initialFocus={closeButton}
         finalFocus={returnFocus}
         data-testid="page-view"
-        data-page-print
+        data-page-print={open && printable ? true : undefined}
         className={`app-no-drag print:static print:h-auto print:overflow-visible print:bg-transparent print:animate-none top-0 left-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none bg-card p-0 ring-0 sm:max-w-none ease-[cubic-bezier(0.16,1,0.3,1)] data-open:duration-[260ms] data-open:zoom-in-[0.98] data-open:slide-in-from-bottom-3 data-closed:duration-150 data-closed:zoom-out-100 data-closed:fill-mode-forwards motion-reduce:data-open:zoom-in-100 motion-reduce:data-open:slide-in-from-bottom-0 ${
           compact ? "min-[900px]:bg-transparent" : ""
         }`}

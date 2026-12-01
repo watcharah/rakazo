@@ -143,6 +143,22 @@ body,
   [data-slot="dialog-overlay"]:has(~ [data-page-print]) {
     display: none;
   }
+  body:has([data-page-print]) :has([data-page-print]) {
+    display: block;
+    position: static;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    transform: none;
+  }
+  body:has([data-page-print])
+    :has([data-page-print])
+    > :not([data-page-print], :has([data-page-print])) {
+    display: none;
+  }
 }
 
 /* Find in chat (pages/shell/chat-find-bar.tsx) paints its matches without touching the transcript.

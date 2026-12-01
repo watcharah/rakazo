@@ -1,10 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
-import type { PageVisibility } from "@rakazo/contracts";
+import type { PageDetail, PageVisibility } from "@rakazo/contracts";
 import { pageReviewPath } from "@rakazo/contracts";
 import { Button } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePageStateSaver } from "../../lib/pages/page-state";
 import type { PageSession } from "../../lib/pages/pages";
@@ -33,7 +34,11 @@ const SHEET = "(pointer: coarse) and (min-width: 900px)";
 const DOCK_CLEARANCE = 72;
 
 /** The page named in the URL, full screen over the chat with the chat's composer docked. */
-export function PageViewHost() {
+export function PageViewHost({
+  actions,
+}: {
+  actions?: (page: PageDetail, close: () => void) => ReactNode;
+} = {}) {
   const [searchParams] = useSearchParams();
   const pageId = searchParams.get(PAGE_PARAM);
   const session = usePageSession();
@@ -47,7 +52,42 @@ export function PageViewHost() {
     });
   }
   return view.shownId && session ? (
-    <OpenPage key={view.opening} pageId={pageId} shownId={view.shownId} session={session} />
+    <OpenPage
+      key={view.opening}
+      pageId={pageId}
+      shownId={view.shownId}
+      session={session}
+      actions={actions}
+    />
+  ) : null;
+}
+
+/** The same authorized reader and toolbar, beside the chat instead of over it. */
+export function PagePane({
+  pageId,
+  active,
+  onClose,
+  actions,
+  onLoaded,
+}: {
+  pageId: string;
+  active: boolean;
+  onClose: () => void;
+  actions?: (page: PageDetail, close: () => void) => ReactNode;
+  onLoaded?: (page: PageDetail) => void;
+}) {
+  const session = usePageSession();
+  return session ? (
+    <OpenPage
+      pageId={pageId}
+      shownId={pageId}
+      session={session}
+      actions={actions}
+      inline
+      active={active}
+      onClose={onClose}
+      onLoaded={onLoaded}
+    />
   ) : null;
 }
 
@@ -55,22 +95,36 @@ function OpenPage({
   pageId,
   shownId,
   session,
+  actions,
+  inline = false,
+  active = true,
+  onClose,
+  onLoaded,
 }: {
   pageId: string | null;
   shownId: string;
   session: PageSession;
+  actions?: (page: PageDetail, close: () => void) => ReactNode;
+  inline?: boolean;
+  active?: boolean;
+  onClose?: () => void;
+  onLoaded?: (page: PageDetail) => void;
 }) {
   const compact = useMedia(COARSE);
   const sheet = useMedia(SHEET);
   const { t } = useLingui();
   const navigate = useNavigate();
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
   const page = useQuery({
     ...queries.pages.get.queryOptions({ input: { pageId: shownId } }),
     enabled: pageId !== null,
   });
+  const loadedPage = useEffectEvent((page: PageDetail) => onLoaded?.(page));
+  useEffect(() => {
+    if (page.data) loadedPage(page.data);
+  }, [page.data]);
   const savedState = pageId === null ? undefined : page.data?.readerState;
   const content = useReviewedPageContent(shownId, page.data);
   const rpc = useSpaceRpc();
@@ -80,16 +134,17 @@ function OpenPage({
     const controller = new AbortController();
     asking.current = controller;
     return () => controller.abort();
-  }, [pageId]);
+  }, [pageId, active]);
   const askChat =
+    active &&
     pageId !== null &&
     page.data?.abilities.includes("ask") === true &&
     pageAskChat(page.data) !== null;
   const viewer = usePageDocument(
     content,
-    sheet ? "background" : "card",
+    sheet && !inline ? "background" : "card",
     true,
-    DOCK_CLEARANCE,
+    inline ? 0 : DOCK_CLEARANCE,
     false,
     undefined,
     savedState,
@@ -104,6 +159,10 @@ function OpenPage({
   function close() {
     session.askShare(null);
     setShareOpen(false);
+    if (onClose) {
+      onClose();
+      return;
+    }
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.delete(PAGE_PARAM);
@@ -157,9 +216,10 @@ function OpenPage({
   const open = pageId !== null && (data !== undefined || failed || page.isPending);
   const dockPage = pageId !== null && data ? { id: data.id, title: data.title } : null;
   useEffect(() => {
+    if (inline) return;
     session.dock.set({ page: dockPage });
     return () => session.dock.set({ page: null });
-  }, [session, dockPage?.id, dockPage?.title]);
+  }, [session, dockPage?.id, dockPage?.title, inline]);
   return (
     <PageView
       open={open}
@@ -170,6 +230,8 @@ function OpenPage({
       document={viewer.document}
       returnFocus={session.restoreFocus}
       compact={compact}
+      inline={inline}
+      printable={active && (!inline || !searchParams.has(PAGE_PARAM))}
       notice={
         gone ? (
           <PageNotice
@@ -203,7 +265,7 @@ function OpenPage({
               if (pageId) rename.run(title);
             }
       }
-      composer={<div ref={setDockNode} />}
+      composer={inline ? undefined : <div ref={setDockNode} />}
       onReply={session.offerReply}
       onAsk={
         data && askChat ? (text) => askPageBot(rpc, data, text, asking.current?.signal) : undefined
@@ -212,6 +274,7 @@ function OpenPage({
       share={
         data ? (
           <>
+            {actions?.(data, close)}
             <PageAppButton page={data} />
             <SharePopover
               compact={compact}

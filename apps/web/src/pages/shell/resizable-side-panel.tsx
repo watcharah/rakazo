@@ -14,6 +14,8 @@ const MD_BREAKPOINT = 768;
 const MOBILE_PANEL_MAX_WIDTH = 384; // Matches max-w-[384px] below.
 const MAX_VISIBLE_CHAT_WIDTH = 48;
 
+export type SidePanelExtension = { active: boolean; expanded: boolean; content: ReactNode };
+
 function maximumWidth(reservedLeadingPx: number, viewportWidth = window.innerWidth) {
   return Math.max(
     MIN_WIDTH,
@@ -38,6 +40,7 @@ export function ResizableSidePanel({
   onCoversChat,
   onOverlays,
   onEscape,
+  expanded = false,
 }: {
   open: boolean;
   panel: string;
@@ -47,17 +50,20 @@ export function ResizableSidePanel({
   onOverlays?: (overlays: boolean) => void;
   /** Closes the panel on Escape; left out for panels that may hold unsaved input. */
   onEscape?: () => void;
+  expanded?: boolean;
   children: ReactNode;
 }) {
   const reservedLeadingPx = useBotsSidebarWidth();
   const [preferredWidth, setPreferredWidth] = useState(readPreferredWidth);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const maxWidth = maximumWidth(reservedLeadingPx, viewportWidth);
-  const overlay = viewportWidth - reservedLeadingPx < MIN_CHAT_WIDTH + MIN_WIDTH;
+  const overlay = expanded || viewportWidth - reservedLeadingPx < MIN_CHAT_WIDTH + MIN_WIDTH;
   const [dragging, setDragging] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const drag = useRef<{ x: number; width: number; direction: number } | null>(null);
-  const width = Math.max(MIN_WIDTH, Math.min(maxWidth, preferredWidth));
+  const width = expanded
+    ? Math.max(MIN_WIDTH, viewportWidth - reservedLeadingPx)
+    : Math.max(MIN_WIDTH, Math.min(maxWidth, preferredWidth));
 
   useEffect(() => {
     try {

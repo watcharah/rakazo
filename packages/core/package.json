@@ -199,7 +199,8 @@
       "types": "./src/node/desktop-stack-identity.ts",
       "development": "./src/node/desktop-stack-identity.ts",
       "default": "./src/node/desktop-stack-identity.ts"
-    }
+    },
+    "./builtins/aside": "./src/builtins/aside/index.ts"
   },
   "scripts": {
     "check": "tsrs --noEmit -p tsconfig.json",

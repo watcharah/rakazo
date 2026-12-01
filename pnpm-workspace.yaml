@@ -94,6 +94,7 @@ allowBuilds:
   electron-winstaller: true
   esbuild: true
   koffi: true
+  node-pty: true
   prisma: true
   "@alicloud/openapi-core": false
   "@google/genai": false

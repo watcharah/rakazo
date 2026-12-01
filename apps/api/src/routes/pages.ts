@@ -1,6 +1,7 @@
 import { AI_CONSENT_REQUIRED } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 import { aiConsentStatus } from "../account/ai-consent.js";
+import { pageDocumentRoutes } from "../builtins/aside/routes.js";
 import { installPageApp, removePageApp } from "../content/page-apps.js";
 import { askFromPage } from "../content/page-ask.js";
 import {
@@ -91,6 +92,7 @@ export function pagesRoutes(ctx: RouterContext) {
       ),
     },
     pages: {
+      ...pageDocumentRoutes(ctx),
       list: authed.pages.list.handler(({ context, input }) =>
         listPages(deps.prisma, context.actor, input),
       ),

@@ -97,6 +97,7 @@ test("launches with a narrow preload bridge and an isolated renderer", async () 
 
   expect(renderer.bridgeKeys).toEqual([
     "appIcon",
+    "aside",
     "badge",
     "clipboard",
     "computer",
@@ -172,4 +173,80 @@ test("launches with a narrow preload bridge and an isolated renderer", async () 
     sandbox: true,
     state: renderer.state,
   });
+});
+
+test("a local terminal can write and exit without closing the app", async () => {
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("fixture has no port");
+  app = await electron.launch({
+    args: ["."],
+    cwd: path.resolve(import.meta.dirname, ".."),
+    env: {
+      ...process.env,
+      RAKAZO_PERFORMANCE_USER_DATA: userData,
+      RAKAZO_WEB_URL: `http://127.0.0.1:${address.port}`,
+    },
+  });
+  const page = await shownWindow(app);
+  await expect(page.getByText("Desktop fixture ready")).toBeVisible();
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+  });
+  const opened = await page.evaluate(async () => {
+    const target = window as typeof window & {
+      rakazoDesktop: RakazoDesktop;
+      terminalSmoke?: { received: boolean; exited: boolean };
+    };
+    const aside = target.rakazoDesktop.aside;
+    if (!aside) throw new Error("Desktop terminal is unavailable");
+    const state = { received: false, exited: false };
+    target.terminalSmoke = state;
+    let output = "";
+    const stop = aside.onEvent((event) => {
+      if (event.id !== "terminal-smoke") return;
+      if (event.type === "output") {
+        output += event.data;
+        state.received = /\r?\nrakazo-terminal-ready\r?\n/.test(output);
+      }
+      if (event.type === "exit") {
+        state.exited = true;
+        stop();
+      }
+    });
+    return aside.open({ id: "terminal-smoke", kind: "terminal" });
+  });
+  expect(opened).toBe(true);
+  await page.evaluate(() => {
+    const target = window as typeof window & { rakazoDesktop: RakazoDesktop };
+    return target.rakazoDesktop.aside!.write("terminal-smoke", "echo rakazo-terminal-ready\r");
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as typeof window & {
+              terminalSmoke?: { received: boolean };
+            }
+          ).terminalSmoke?.received,
+      ),
+    )
+    .toBe(true);
+  await page.evaluate(() => {
+    const target = window as typeof window & { rakazoDesktop: RakazoDesktop };
+    return target.rakazoDesktop.aside!.write("terminal-smoke", "exit\r");
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as typeof window & {
+              terminalSmoke?: { exited: boolean };
+            }
+          ).terminalSmoke?.exited,
+      ),
+    )
+    .toBe(true);
+  await expect(page.getByText("Desktop fixture ready")).toBeVisible();
 });

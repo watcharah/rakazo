@@ -1,8 +1,10 @@
 import path from "node:path";
 import { build } from "esbuild";
+import { buildDesktopAside } from "./builtins/aside.mjs";
 import { desktopLocaleCatalogFiles, emitDesktopLocaleCatalogs } from "./locale-catalogs.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
+await buildDesktopAside(root);
 
 // Zod's main barrel re-exports all validation locales; the desktop main process only uses English.
 const zodEnglishLocaleOnly = {

@@ -1,0 +1,44 @@
+.page-document-editor {
+  color: var(--foreground);
+  font-size: var(--text-body);
+}
+.page-document-editor > * + * {
+  margin-top: 0.75rem;
+}
+.page-document-editor h1 {
+  font-size: var(--text-heading1);
+  font-weight: 600;
+}
+.page-document-editor h2 {
+  font-size: var(--text-heading2);
+  font-weight: 600;
+}
+.page-document-editor h3 {
+  font-size: var(--text-heading3);
+  font-weight: 500;
+}
+.page-document-editor ul {
+  list-style: disc;
+  padding-inline-start: 1.5rem;
+}
+.page-document-editor ol {
+  list-style: decimal;
+  padding-inline-start: 1.5rem;
+}
+.page-document-editor blockquote {
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: 1rem;
+  color: var(--muted-foreground);
+}
+.page-document-editor pre {
+  background: var(--muted);
+  border-radius: var(--radius);
+  padding: 1rem;
+  overflow-x: auto;
+}
+.page-document-editor code {
+  font-family: monospace;
+}
+.page-document-editor hr {
+  border-color: var(--border);
+}

@@ -10,12 +10,14 @@ import {
   PageIconColorSchema,
   PageTitleSchema,
 } from "@rakazo/contracts";
+import { PageDocumentSchema } from "@rakazo/contracts/builtins/aside";
 import {
   CARD_TITLE_ESCAPED_CHARACTERS,
   containsSecret,
   escapeSearchWildcards,
   redactSecrets,
 } from "@rakazo/core";
+import { pageDocumentSource, readPageDocument } from "@rakazo/core/builtins/aside";
 import type { Prisma } from "@rakazo/db";
 import {
   isUniqueViolation,
@@ -172,7 +174,13 @@ function imagesGiven(args: Record<string, unknown>): boolean {
 function proposedSource(
   current: string,
   args: Record<string, unknown>,
+  title = "",
 ): { ok: true; source: string } | { ok: false; error: string } {
+  if (argumentGiven(args.document)) {
+    const document = PageDocumentSchema.safeParse(args.document);
+    if (!document.success) return { ok: false, error: "Invalid editable document tree." };
+    return { ok: true, source: pageDocumentSource(title, document.data) };
+  }
   if (!editsGiven(args))
     return { ok: true, source: argumentGiven(args.source) ? String(args.source) : current };
   const edits = parseEdits(args.edits);
@@ -245,7 +253,13 @@ export async function holdSharedPageSave(
   request.effectRequest = args;
   if (args.help === true || args.list === true || !argumentGiven(args.pageId)) return undefined;
   const hasTitle = argumentGiven(args.title);
-  if (!argumentGiven(args.source) && !editsGiven(args) && !hasTitle && !imagesGiven(args))
+  if (
+    !argumentGiven(args.source) &&
+    !argumentGiven(args.document) &&
+    !editsGiven(args) &&
+    !hasTitle &&
+    !imagesGiven(args)
+  )
     return undefined;
   if (argumentGiven(args.source) && editsGiven(args)) return undefined;
   if (await neverAsks(ctx)) return undefined;
@@ -262,7 +276,7 @@ export async function holdSharedPageSave(
   const parsedTitle = hasTitle ? PageTitleSchema.safeParse(args.title) : undefined;
   if (parsedTitle && !parsedTitle.success) return undefined;
   const current = page.versions[0]?.source ?? "";
-  const proposed = proposedSource(current, args);
+  const proposed = proposedSource(current, args, parsedTitle?.data ?? page.title);
   if (!proposed.ok) return undefined;
   const check = checkPageSource(proposed.source);
   const sources = imagesGiven(args) ? parsePageImageSources(args.images) : {};
@@ -313,9 +327,12 @@ async function savePage(ctx: RunContext, call: ToolCall) {
   if (args.list === true) return listPages(ctx, args);
   const pageId = argumentGiven(args.pageId) ? String(args.pageId) : undefined;
   const hasSource = argumentGiven(args.source);
+  const hasDocument = argumentGiven(args.document);
   const hasEdits = editsGiven(args);
   const hasImages = imagesGiven(args);
   if (hasSource && hasEdits) return { error: "Send either source or edits, not both." };
+  if (hasDocument && (hasSource || hasEdits || hasImages))
+    return { error: "Send document separately from source, edits and images." };
   const sources: PageImageSources | string = hasImages ? parsePageImageSources(args.images) : {};
   if (typeof sources === "string") return { error: sources, unchanged: true };
   let title: string | undefined;
@@ -346,15 +363,35 @@ async function savePage(ctx: RunContext, call: ToolCall) {
   if (pageId && !page) return { error: "No page with that pageId belongs to this bot or chat." };
   const currentVersion = page?.versions[0];
   const current = currentVersion?.source ?? "";
+  const document = readPageDocument(current);
+  if (document && (hasSource || hasEdits))
+    return {
+      error:
+        "This page is an editable document. Read it, then send document and its version to update it.",
+      unchanged: true,
+    };
+  if (document && (hasDocument || title) && args.version !== page?.currentVersion)
+    return {
+      error: "The document changed. Read it again and send its current version.",
+      unchanged: true,
+    };
   const previousImages = currentVersion ? pageVersionImages(currentVersion, "reject") : {};
 
-  if (page && !hasSource && !hasEdits && !title && !hasImages && Object.keys(appIcon).length) {
+  if (
+    page &&
+    !hasSource &&
+    !hasDocument &&
+    !hasEdits &&
+    !title &&
+    !hasImages &&
+    Object.keys(appIcon).length
+  ) {
     await deps.prisma.page.update({ where: { id: page.id }, data: appIcon });
     if (deps.events?.publishSpaceChange)
       await bestEffort("signal page icon", signalPage(deps.prisma, deps.events, page.id));
     return { pageId: page.id, ...appIcon };
   }
-  if (page && !hasSource && !hasEdits && !title && !hasImages) {
+  if (page && !hasSource && !hasDocument && !hasEdits && !title && !hasImages) {
     // The stored source may hold outside text an earlier run put in the page, so reading it
     // taints this run like any other outside content; saves only confirm this run's own write.
     const readerState = await runAsSystem("read the user's saved page values", () =>
@@ -368,12 +405,13 @@ async function savePage(ctx: RunContext, call: ToolCall) {
       title: page.title,
       ...pageSharingHint(page.visibility),
       source: current,
+      ...(document ? { document } : {}),
       ...(Object.keys(readerState).length ? { readerState } : {}),
       ...(Object.keys(previousImages).length ? { images: Object.keys(previousImages) } : {}),
     };
   }
   if (!page && hasEdits) return { error: "edits need the pageId of the page to change." };
-  if (!page && !hasSource) return { error: "A new page needs source." };
+  if (!page && !hasSource && !hasDocument) return { error: "A new page needs source or document." };
   if (!page && !title) return { error: "A new page needs a title." };
 
   // An approved change applies only to the version the user saw it against.
@@ -386,7 +424,11 @@ async function savePage(ctx: RunContext, call: ToolCall) {
         ? "people"
         : "link"
       : undefined;
-  const proposed = proposedSource(current, args);
+  const proposed = proposedSource(
+    current,
+    document && title && !hasDocument ? { ...args, document } : args,
+    title ?? page?.title,
+  );
   if (!proposed.ok) return { error: proposed.error, unchanged: true };
   const { source } = proposed;
   const check = checkPageSource(source);

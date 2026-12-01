@@ -1,4 +1,5 @@
 export type Panel =
+  | "aside"
   | "routines"
   | "pages"
   | "settings"

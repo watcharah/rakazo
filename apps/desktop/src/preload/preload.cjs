@@ -15,6 +15,20 @@ function subscribe(channel) {
 contextBridge.exposeInMainWorld("rakazoDesktop", {
   platform: process.platform,
   nativeWindowFrame: process.platform === "win32",
+  aside: {
+    open: (input) => ipcRenderer.invoke("desktop.aside.open", input),
+    close: (id) => ipcRenderer.invoke("desktop.aside.close", id),
+    viewport: (id, bounds) => ipcRenderer.invoke("desktop.aside.viewport", id, bounds),
+    navigate: (id, action) => ipcRenderer.invoke("desktop.aside.navigate", id, action),
+    write: (id, data) => ipcRenderer.invoke("desktop.aside.write", id, data),
+    resize: (id, cols, rows) => ipcRenderer.invoke("desktop.aside.resize", id, cols, rows),
+    acknowledge: (id, size) => ipcRenderer.invoke("desktop.aside.acknowledge", id, size),
+    onEvent: (listener) => {
+      const handler = (_event, payload) => listener(payload);
+      ipcRenderer.on("desktop.aside.event", handler);
+      return () => ipcRenderer.off("desktop.aside.event", handler);
+    },
+  },
   clipboard: {
     writeText: (text) => ipcRenderer.invoke("desktop.clipboard.write", text),
   },

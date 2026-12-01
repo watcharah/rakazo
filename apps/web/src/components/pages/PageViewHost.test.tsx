@@ -9,7 +9,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { createPageSession, PagesProvider } from "../../lib/pages/pages";
 import { PageNotice } from "./PageNotice";
-import { PageViewHost } from "./PageViewHost";
+import { PagePane, PageViewHost } from "./PageViewHost";
 
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ i18n: { locale: "en" }, t: String.raw }),
@@ -119,6 +119,38 @@ it("shows the link when Share opens on a page that is already shared", async () 
   expect(share?.textContent).toContain("Open link");
   expect(share?.querySelector("a")?.getAttribute("href")).toBe("https://rakazo.example/p/1");
   root.unmount();
+});
+
+it("keeps the full-page toolbar in a pane without taking over the chat's composer", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal("fetch", async () => new Response(""));
+  const session = createPageSession();
+  const dock = { node: document.createElement("div"), page: { id: "other", title: "Other" } };
+  session.dock.set(dock);
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={["/app/bot-1"]}>
+            <PagesProvider value={{ open: () => {}, session }}>
+              <PagePane pageId="p1" active onClose={() => {}} />
+            </PagesProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      ),
+    );
+    await act(flush);
+    expect(document.querySelector('[aria-label="Review page"]')).not.toBeNull();
+    expect(session.dock.get()).toEqual(dock);
+  } finally {
+    act(() => root.unmount());
+  }
 });
 
 it("announces why a page is not showing", async () => {
