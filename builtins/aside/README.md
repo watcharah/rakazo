@@ -24,6 +24,8 @@ The chat shell calls `useAsideBuiltin` and supplies its header action, side pane
 
 Electron registers the native implementation from `main.ts`. Its channels stay in the required central IPC map, and its methods stay in the sandboxed preload, which cannot import other local modules. The desktop build calls `buildDesktopAside`; terminal native code runs in its own utility process.
 
+The desktop's native add-ons use N-API. Packaging keeps their installed binaries instead of rebuilding them against an Electron-specific ABI. Dependency installation still runs their normal build steps.
+
 When rebasing a fork, keep these integration points and dependency entries, then carry the feature directories as a unit. Do not copy the surrounding upstream shell, routes, preload or tool implementation over newer versions.
 
 ## Verification
