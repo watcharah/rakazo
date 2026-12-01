@@ -108,6 +108,34 @@ export function computerRoutes(ctx: RouterContext) {
       status: authed.computer.status.handler(async ({ context, input }) =>
         computerStatus(deps, context.actor, input.botId),
       ),
+      openBrowser: authed.computer.openBrowser.handler(async ({ context, input }) => {
+        const bot = await repos.getBot(context.actor, input.botId);
+        const computer = bot.computer;
+        if (!computer?.providerRef || computer.state !== "running")
+          throw new ClientError("CONFLICT", "Start the computer before opening its browser.");
+        if (sandboxKindCapabilities(computer.kind).runsOnUserMachine)
+          throw new ClientError("BAD_REQUEST", "The built-in browser needs a server computer.");
+        assertNotAnotherPersonsControl(computer, context.actor);
+        const screenContext = await computerScreenContext(
+          deps.prisma,
+          context.actor,
+          computer.id,
+          bot.id,
+          "browser.open",
+        );
+        const opened = await deps.sandbox.act(
+          await wakeableComputerRef(deps.prisma, computer),
+          { actions: [{ kind: "focus", application: "browser" }], observe: false },
+          { ...screenContext, signal: context.signal ?? screenContext.signal },
+        );
+        if (opened.completed !== 1)
+          throw new ClientError(
+            "CONFLICT",
+            "The browser could not open. Retry from the computer view.",
+          );
+        scheduleComputerSleep(deps.jobs, computer.id);
+        return { ok: true as const };
+      }),
       boot: authed.computer.boot.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();

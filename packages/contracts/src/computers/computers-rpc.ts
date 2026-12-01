@@ -45,6 +45,8 @@ export const computersRpc = {
   computer: {
     status: oc.input(botId).output(ComputerStatusSchema),
     boot: oc.input(botId).output(ComputerStatusSchema),
+    /** Opens the browser on the bot's existing screen without navigating away from its work. */
+    openBrowser: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     stop: oc.input(botId).output(ComputerStatusSchema),
     recover: oc.input(botId).output(ComputerUpdateSchema),
     reset: oc.input(botId).output(ComputerStatusSchema),

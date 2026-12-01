@@ -6,6 +6,7 @@ import { Gift, Menu, Phone, Video } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useBilling } from "../../../components/billing/SubscriptionGate";
+import { OpenBrowserButton } from "../../../components/computers/OpenBrowserButton";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { InviteDialog } from "../../../components/spaces/InviteDialog";
 import { WindowChrome } from "../../../components/WindowChrome";
@@ -27,6 +28,7 @@ export function ChatHeader({
   onOpenNavigation,
   onTogglePanel,
   onCall,
+  onOpenComputer,
 }: {
   inGroup: boolean;
   active: Bot | undefined;
@@ -41,6 +43,7 @@ export function ChatHeader({
   onOpenNavigation: () => void;
   onTogglePanel: () => void;
   onCall: (bot: Bot) => void;
+  onOpenComputer?: (botId: string) => Promise<boolean>;
 }) {
   const { t } = useLingui();
   const referral = useBilling().status?.referral;
@@ -99,6 +102,9 @@ export function ChatHeader({
         <div />
       )}
       <div className="flex items-center justify-self-end gap-2">
+        {!inGroup && active && onOpenComputer ? (
+          <OpenBrowserButton key={active.id} botId={active.id} onOpenComputer={onOpenComputer} />
+        ) : null}
         {phoneCallsEnabled && !inGroup && active ? (
           <IconTooltip label={inCall ? t`Open call` : t`Call`}>
             <Button

@@ -5,6 +5,12 @@ that needs more than a chat.
 
 ## Watch it work
 
+On web and desktop, choose **Open browser** in a bot's chat header to open its browser inside
+Rakazo. It runs on the bot's server computer and uses the same session as the bot's browser tools.
+Opening it keeps the current page and leaves the bot in control; choose **Take control** to sign
+in or browse yourself, then **Release control** to let the bot continue. This requires a server
+computer, rather than the **Use this Mac** / **Use this computer** host mode.
+
 On web and desktop, select the bot's name at the top of its chat and find **Computer** in the bot
 panel. The preview shows the running screen beside the chat. Choose **Open** on the preview for a
 full-window view, or **Wake** if the computer is asleep. The computer also starts when the bot needs
