@@ -13,7 +13,7 @@ import { hashKey, useQuery } from "@tanstack/react-query";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Bold, Code, Eye, Heading, Italic, List, ListOrdered } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { IconTooltip } from "../../components/IconTooltip";
 import { Notice } from "../../components/Notice";
@@ -22,22 +22,50 @@ import { useEventListener } from "../../lib/use-event-listener";
 import "./page-editor.css";
 
 const EMPTY: PageDocumentNode = { type: "doc", content: [{ type: "paragraph" }] };
+const PageTextEditor = lazy(() => import("./page-text-editor"));
 
-export default function PageEditor({
-  pageId,
-  botId,
-  groupId,
-  onSaved,
-  onDirty,
-  onRead,
-}: {
+type PageEditorProps = {
   pageId?: string;
   botId?: string;
   groupId?: string;
-  onSaved: (page: PageDocumentDetail) => void;
+  onSaved: (page: { pageId: string; title: string; version: number }) => void;
   onDirty: (dirty: boolean) => void;
   onRead: () => void;
-}) {
+};
+
+export default function PageEditor(props: PageEditorProps) {
+  const { t } = useLingui();
+  const queries = useSpaceQueries();
+  const page = useQuery({
+    ...queries.pages.get.queryOptions({ input: { pageId: props.pageId ?? "" } }),
+    enabled: Boolean(props.pageId),
+  });
+  const [documentMode, setDocumentMode] = useState<boolean | null>(null);
+  if (documentMode === null && page.data) setDocumentMode(Boolean(page.data.document));
+  if (!props.pageId) return <DocumentPageEditor {...props} />;
+  if (page.isPending) return <Spinner />;
+  if (!page.data)
+    return (
+      <Notice tone="error">
+        {t`Couldn't load this page.`}
+        <Button variant="link" onClick={() => void page.refetch()}>{t`Try again`}</Button>
+      </Notice>
+    );
+  return documentMode ? (
+    <DocumentPageEditor {...props} />
+  ) : (
+    <Suspense fallback={<Spinner />}>
+      <PageTextEditor
+        page={page.data}
+        onSaved={props.onSaved}
+        onDirty={props.onDirty}
+        onRead={props.onRead}
+      />
+    </Suspense>
+  );
+}
+
+function DocumentPageEditor({ pageId, botId, groupId, onSaved, onDirty, onRead }: PageEditorProps) {
   const queries = useSpaceQueries();
   const page = useQuery({
     ...queries.pages.document.queryOptions({ input: { pageId: pageId ?? "" } }),

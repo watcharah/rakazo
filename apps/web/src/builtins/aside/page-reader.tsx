@@ -26,15 +26,13 @@ export default function PageReader({
         active={active}
         onClose={onClose}
         onLoaded={onLoaded}
-        actions={(page) =>
-          page.document ? (
-            <IconTooltip label={t`Edit page`}>
-              <Button variant="ghost" size="icon" aria-label={t`Edit page`} onClick={onEdit}>
-                <Pencil className="size-4" />
-              </Button>
-            </IconTooltip>
-          ) : null
-        }
+        actions={() => (
+          <IconTooltip label={t`Edit page`}>
+            <Button variant="ghost" size="icon" aria-label={t`Edit page`} onClick={onEdit}>
+              <Pencil className="size-4" />
+            </Button>
+          </IconTooltip>
+        )}
       />
     </div>
   );

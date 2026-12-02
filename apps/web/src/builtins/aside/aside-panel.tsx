@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PageDetail } from "@rakazo/contracts";
-import type { DesktopAside, PageDocumentDetail } from "@rakazo/contracts/builtins/aside";
+import type { DesktopAside } from "@rakazo/contracts/builtins/aside";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import {
   Button,
@@ -178,7 +178,7 @@ export default function AsidePanel({
     setTabs((current) =>
       current.map((tab) => (tab.id === id && tab.kind === "page" ? { ...tab, mode } : tab)),
     );
-  const saved = (id: string, page: PageDocumentDetail) =>
+  const saved = (id: string, page: { pageId: string; title: string }) =>
     setTabs((current) =>
       current.map((tab) =>
         tab.id === id && tab.kind === "page"

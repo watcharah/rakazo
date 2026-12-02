@@ -1,4 +1,4 @@
-import type { PageSectionAnchor, PageState } from "@rakazo/contracts";
+import type { PageSectionAnchor, PageState, PageTextEdit } from "@rakazo/contracts";
 import {
   PAGE_ASK_MAX_LENGTH,
   PAGE_STATE_MAX_BYTES,
@@ -54,6 +54,9 @@ export function pageViewerDocument(input: {
   /** The host can send the page's questions into its chat and answer them. */
   ask?: boolean;
   review?: boolean;
+  /** Accessible label for the text editor; absent in a reader. */
+  editText?: string;
+  textEdits?: PageTextEdit[];
   reviewAnchor?: string;
   reviewAnchorOccurrence?: number;
   /** Pixels the host covers at the bottom (a docked composer); bottom bars and the end clear it. */
@@ -70,6 +73,8 @@ export function pageViewerDocument(input: {
     errorTitle: input.errorTitle,
     lang: input.lang,
     review: input.review || undefined,
+    editText: input.editText,
+    textEdits: input.editText ? input.textEdits : undefined,
     reviewAnchor: input.review ? input.reviewAnchor : undefined,
     reviewAnchorOccurrence: input.review ? input.reviewAnchorOccurrence : undefined,
     state: input.state,

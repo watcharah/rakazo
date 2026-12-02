@@ -75,3 +75,40 @@ test("a saved page can be read beside the chat and expanded again", async ({ pag
   await expect(page.getByTestId("side-panel")).not.toHaveAttribute("data-overlay");
   await expect(body).toContainText("Read beside the chat.");
 });
+
+test("a bot's JSX Page can be edited visually and reopened without changing its layout", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `page-text-${Date.now()}@rakazo.test`, "password12", "Page Reader");
+  await completeOnboarding(page);
+  const title = "Project overview";
+  const source = `export default function Overview() { return <Page title="Project overview"><Grid columns={2}><Section heading="Plan"><p>First draft</p></Section><Section heading="Notes"><p>Keep this card</p></Section></Grid></Page>; }`;
+  const composer = page.getByRole("combobox", { name: /^Message/ });
+  await composer.fill(`call save_page with ${JSON.stringify({ title, source })}\nthen say Done.`);
+  await composer.press("Enter");
+  const card = page.getByTestId("page-card");
+  await expect(card).toHaveCount(1, { timeout: 30_000 });
+  await card.getByRole("button", { name: `Open ${title}` }).click();
+  const panel = page.getByTestId("desktop-aside");
+  await panel.getByRole("button", { name: "Edit page", exact: true }).click();
+  const frame = panel
+    .locator(`iframe[title="${title}"]`)
+    .contentFrame()
+    .locator("iframe")
+    .contentFrame();
+  await frame.getByText("First draft", { exact: true }).click();
+  await frame.getByRole("textbox", { name: "Page text", exact: true }).fill("Revised plan");
+  await captureScreenshot(page, testInfo, "jsx-page-editing");
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(panel.getByTestId("page-text-editor")).not.toBeVisible();
+  await expect(frame.getByText("Revised plan", { exact: true })).toBeVisible();
+  await expect(frame.locator(".rk-grid > .rk-section")).toHaveCount(2);
+  await expect(frame.getByText("Keep this card", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Edit page", exact: true }).click();
+  await frame.getByText("Revised plan", { exact: true }).click();
+  await frame.getByRole("textbox", { name: "Page text", exact: true }).fill("Discard this edit");
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(frame.getByText("Revised plan", { exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "jsx-page-edited");
+});

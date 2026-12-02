@@ -18,6 +18,10 @@ The shared packages expose this module through `@rakazo/contracts/builtins/aside
 
 Saved pages open directly in the aside from the chat's cards and page lists. Expand the panel for more room, then restore it beside the chat. Explicit full-screen links still offer **Open in side panel**. Both sizes use the shared Page reader and toolbar, including sharing, review, reader state and interactive page actions. Editable documents can switch between reading and editing in the same tab.
 
+JSX Pages also offer **Edit page**. Users select rendered text and save it without changing the layout or editing code. Web and Electron edit in the same tab; mobile uses a native screen with a Save action. Saves check ownership and the current version, preserve pictures and publish the existing Page change signal.
+
+Text edits live in a `rakazo-text-edits:1` comment at the end of the source. The compiler carries them into the viewer; previews, sharing and exports use the same runtime. Each edit names a text node's position and original text, so a changed data value is never replaced with an edit meant for a different value. The authored JSX stays intact. Action controls and SVG chart labels are not text-editing targets.
+
 ## Upstream integration points
 
 The chat shell calls `useAsideBuiltin` and supplies its header action, side panel extension and page actions to small render slots. Those slots contain no feature implementation. The API and RPC contract compose the document routes through object spreads. The existing `save_page` tool reads and writes editable documents while keeping its normal ownership and approval checks.

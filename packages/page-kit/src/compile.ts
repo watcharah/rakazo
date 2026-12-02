@@ -1,13 +1,18 @@
 import { transform } from "sucrase";
+import { readPageTextEdits } from "./text-edits.js";
 
 /** Page JSX to a CommonJS body. The save check compiles once and keeps the viewer code. */
 export function compilePageSource(source: string): string {
-  return transform(source, {
+  const compiled = transform(source, {
     transforms: ["jsx", "imports"],
     jsxRuntime: "classic",
     production: true,
     filePath: "page.jsx",
   }).code;
+  const edits = readPageTextEdits(source);
+  return edits.length
+    ? `${compiled}\nexports.__rakazoTextEdits=${JSON.stringify(edits)};`
+    : compiled;
 }
 
 const SOURCES_PRAGMA = /^\uFEFF?\s*\/\*(?!\*)[ \t]*page-sources[ \t]*\r?\n([\s\S]*?)\*\//;

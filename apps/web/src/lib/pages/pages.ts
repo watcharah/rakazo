@@ -6,6 +6,7 @@ import type {
   PageImages,
   PageSectionAnchor,
   PageState,
+  PageTextEdit,
 } from "@rakazo/contracts";
 import {
   ensureAiDataConsent,
@@ -156,6 +157,8 @@ export function usePageDocument(
   state?: PageState,
   /** The page's chat can take its questions. */
   ask = false,
+  editText?: string,
+  textDraft?: { current: PageTextEdit[] | undefined },
 ): { document: string | null; failed: boolean; retry: () => void } {
   const { t, i18n } = useLingui();
   const theme = useAppTheme();
@@ -189,6 +192,8 @@ export function usePageDocument(
             reviewAnchorOccurrence: reviewAnchor?.sectionOccurrence,
             lang: i18n.locale,
             state: savedState.current,
+            editText,
+            textEdits: textDraft?.current,
           }),
     [
       runtime.data,
@@ -204,6 +209,8 @@ export function usePageDocument(
       review,
       reviewAnchor,
       i18n.locale,
+      editText,
+      textDraft,
     ],
   );
   const { refetch } = runtime;

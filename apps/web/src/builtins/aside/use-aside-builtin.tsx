@@ -92,22 +92,20 @@ export function useAsideBuiltin(
             <Minimize2 className="size-4" />
           </Button>
         </IconTooltip>
-        {page.document ? (
-          <IconTooltip label={t`Edit page`}>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t`Edit page`}
-              onClick={() => {
-                setExpanded(false);
-                pages.open({ pageId: page.id, title: page.title, mode: "edit" });
-                close();
-              }}
-            >
-              <Pencil className="size-4" />
-            </Button>
-          </IconTooltip>
-        ) : null}
+        <IconTooltip label={t`Edit page`}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t`Edit page`}
+            onClick={() => {
+              setExpanded(false);
+              pages.open({ pageId: page.id, title: page.title, mode: "edit" });
+              close();
+            }}
+          >
+            <Pencil className="size-4" />
+          </Button>
+        </IconTooltip>
       </>
     ),
   };

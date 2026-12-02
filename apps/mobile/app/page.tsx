@@ -228,6 +228,15 @@ export default function PageScreen() {
         />
         {loaded.status === "ready" ? (
           <View style={styles.actions}>
+            {!loaded.page.document ? (
+              <NativeActionButton
+                accessibilityLabel={t`Edit page`}
+                icon={{ ios: "pencil", android: "pencil-outline", size: 20 }}
+                prominence="secondary"
+                style={round}
+                onPress={() => router.push({ pathname: "/page-edit", params: { pageId } })}
+              />
+            ) : null}
             <NativeActionButton
               accessibilityLabel={t`Review page`}
               icon={{ ios: "bubble", android: "chatbubble-outline", size: 20 }}

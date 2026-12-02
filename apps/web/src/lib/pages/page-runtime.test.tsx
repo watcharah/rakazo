@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
+import type { PageTextEdit } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { queryClient } from "../query/query";
@@ -26,6 +27,50 @@ const content = (
   code: "export default () => null;",
   images,
   readImage: (imageId) => ({ queryKey: ["test-image", imageId], queryFn: () => read(imageId) }),
+});
+
+it("keeps a JSX text draft when the viewer is rebuilt for another theme", async () => {
+  document.documentElement.dataset.theme = "dark";
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal("fetch", async () => new Response("/*kit*/"));
+  let shown: string | null = null;
+  let draft: { current: PageTextEdit[] | undefined };
+  function Page() {
+    draft = useRef<PageTextEdit[] | undefined>(undefined);
+    shown = usePageDocument(
+      content(),
+      "card",
+      false,
+      0,
+      false,
+      undefined,
+      undefined,
+      false,
+      "Page text",
+      draft,
+    ).document;
+    return null;
+  }
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <Page />
+      </QueryClientProvider>,
+    ),
+  );
+  await act(flush);
+  draft!.current = [{ path: [0, 0], before: "Original", after: "Unsaved draft" }];
+  await act(async () => {
+    document.documentElement.dataset.theme = "light";
+  });
+  await vi.waitFor(() => expect(shown).toContain('"after":"Unsaved draft"'));
+  await act(async () => root.unmount());
 });
 
 it("asks the server for the page runtime again each time a page opens", async () => {

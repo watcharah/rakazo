@@ -15,6 +15,22 @@ name: Pages
     visible: "Share"
     timeout: 20000
 - takeScreenshot: 02-page-screen
+- tapOn: "Edit page"
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 10000
+- tapOn: "Fixture figures for the screenshot catalog."
+- extendedWaitUntil:
+    visible: "Page text"
+    timeout: 10000
+- eraseText
+- inputText: "Release notes for the team."
+- takeScreenshot: 02-page-editing
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Share"
+    timeout: 10000
+- takeScreenshot: 02-page-edited
 - tapOn: "Share"
 - extendedWaitUntil:
     visible: "Who can view"

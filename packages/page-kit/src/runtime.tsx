@@ -1,4 +1,5 @@
-import type { PageSectionAnchor } from "@rakazo/contracts";
+import type { PageSectionAnchor, PageTextEdit } from "@rakazo/contracts";
+import { PageTextEditsSchema } from "@rakazo/contracts";
 import type { ComponentType } from "react";
 import * as React from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -16,6 +17,7 @@ import { PageLanguage } from "./kit/labels.js";
 import { setPageImages } from "./kit/media.js";
 import { startPageState } from "./kit/page-state.js";
 import { PAGE_STYLES } from "./kit/styles.js";
+import { startPageTextEditor } from "./text-editor.js";
 
 /** What the host's boot script passes to `RakazoPage.mount`; `code` comes from `pageViewerCode`. */
 type PageBoot = {
@@ -28,6 +30,8 @@ type PageBoot = {
   reviewAnchor?: string;
   reviewAnchorOccurrence?: number;
   state?: unknown;
+  editText?: string;
+  textEdits?: PageTextEdit[];
 };
 
 type PageFactory = (exports: { default?: unknown }, ...globals: unknown[]) => void;
@@ -45,7 +49,7 @@ declare global {
  * kit, which the check allows, compiles to a require of what is already in scope. The page runs
  * in an inner function, so its own `const Steps` replaces the kit's instead of failing to load.
  */
-function loadPage(code: string): ComponentType {
+function loadPage(code: string): { Page: ComponentType; edits: PageTextEdit[] } {
   const script = document.createElement("script");
   script.text = `window.__rakazoPageFactory=function(exports,require,${PAGE_GLOBALS.join(",")}){(function(){${code}\n})()};`;
   document.head.append(script);
@@ -53,7 +57,7 @@ function loadPage(code: string): ComponentType {
   const factory = window.__rakazoPageFactory;
   delete window.__rakazoPageFactory;
   if (typeof factory !== "function") throw new Error("The page's code could not be run.");
-  const exports: { default?: unknown } = {};
+  const exports: { default?: unknown; __rakazoTextEdits?: unknown } = {};
   const modules: Record<string, unknown> = {
     react: React,
     [PAGE_KIT_MODULE]: { ...kit, ...helpers },
@@ -70,7 +74,10 @@ function loadPage(code: string): ComponentType {
   if (typeof exports.default !== "function") {
     throw new Error("The page has no default export component.");
   }
-  return exports.default as ComponentType;
+  return {
+    Page: exports.default as ComponentType,
+    edits: PageTextEditsSchema.parse(exports.__rakazoTextEdits ?? []),
+  };
 }
 
 const HOOKS: Record<(typeof PAGE_HOOKS)[number], unknown> = {
@@ -195,7 +202,9 @@ function mount(boot: PageBoot) {
   const root = createRoot(host);
   let Page: ComponentType;
   try {
-    Page = loadPage(boot.code);
+    const loaded = loadPage(boot.code);
+    Page = loaded.Page;
+    startPageTextEditor(host, loaded.edits, boot.editText, boot.textEdits);
   } catch (error) {
     root.render(
       <ErrorPanel

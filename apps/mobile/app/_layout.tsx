@@ -574,6 +574,7 @@ function LayoutContent() {
                       <Stack.Screen name="pages" options={glassHeaderOptions(t`Pages`)} />
                       <Stack.Screen name="shared-pages" />
                       <Stack.Screen name="page-review" options={glassHeaderOptions(t`Page`)} />
+                      <Stack.Screen name="page-edit" options={glassHeaderOptions(t`Edit page`)} />
                       <Stack.Screen
                         name="page"
                         options={{

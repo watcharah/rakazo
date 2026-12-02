@@ -447,7 +447,7 @@ export const areas = [
         id: "pages",
         name: "A bot's pages",
         web: ["panel:pages", "/page/:pageId", "/page/:pageId/email"],
-        mobile: ["pages", "page"],
+        mobile: ["pages", "page", "page-edit"],
         exact: [],
         status: "missing",
       },

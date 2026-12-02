@@ -52,6 +52,7 @@ vi.mock("expo-clipboard", () => ({
 }));
 vi.mock("expo-router", () => ({
   useFocusEffect: () => {},
+  usePreventRemove: () => {},
   useLocalSearchParams: () => ({ pageId: "page-1" }),
   useRouter: () => ({
     back: () => host.went.push("back"),
@@ -99,9 +100,11 @@ vi.mock("../api/api", () => ({
   captureApiRequestContext: async () => ({
     apiBase: "https://app.example",
     sessionGeneration: 0,
-    headers: {},
+    headers: { "x-rakazo-space-id": "space-1" },
   }),
   rpc: vi.fn(async (proc: string, input: { requestId?: string }) => {
+    if (proc === "pages/get") return { ...host.page, version: 1, currentVersion: 1 };
+    if (proc === "pages/saveText") return { pageId: "page-1", title: "Plan", version: 2 };
     if (proc === "pageReviews/get")
       return {
         id: "page-1",
@@ -176,6 +179,7 @@ vi.mock("./pages", async (original) => ({
 }));
 
 const { default: PageScreen } = await import("../../app/page");
+const { default: PageEditScreen } = await import("../../app/page-edit");
 const { default: PageReviewScreen } = await import("../../app/page-review");
 const { default: SharedPagesScreen } = await import("../../app/shared-pages");
 const { queryClient } = await import("../query/query");
@@ -413,14 +417,17 @@ it("closes and shares the page with the native icon buttons", async () => {
     ]),
   ).toEqual([
     ["Close", "xmark close", ""],
+    ["Edit page", "pencil pencil-outline", ""],
     ["Review page", "bubble chatbubble-outline", ""],
     ["Share", "square.and.arrow.up share-outline", ""],
   ]);
   await act(async () => buttons[0]!.click());
   await act(async () => buttons[1]!.click());
   await act(async () => buttons[2]!.click());
+  await act(async () => buttons[3]!.click());
   expect(host.went).toEqual([
     "back",
+    { pathname: "/page-edit", params: { pageId: "page-1" } },
     { pathname: "/page-review", params: { pageId: "page-1" } },
     { pathname: "/page-share", params: { pageId: "page-1" } },
   ]);
@@ -504,5 +511,41 @@ it("retries a failed shared Pages list without leaving the screen", async () => 
   } finally {
     host.sharedListFails = false;
     await act(async () => root.unmount());
+  }
+});
+
+it("saves a visual text edit through the native header and closes after the save finishes", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  queryClient.clear();
+  host.went = [];
+  host.message = undefined;
+  const { rpc } = await import("../api/api");
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(createElement(PageEditScreen)));
+    await vi.waitFor(async () => {
+      await act(flush);
+      expect(host.message).toBeTypeOf("function");
+    });
+    const edits = [{ path: [0, 0], before: "Original", after: "Revised" }];
+    await act(async () =>
+      host.message!(
+        JSON.stringify({ type: "rakazo-page:text-edits", edits, dirty: true }),
+        () => {},
+      ),
+    );
+    await act(async () => host.headerAction!.onPress());
+    await act(flush);
+    expect(rpc).toHaveBeenCalledWith(
+      "pages/saveText",
+      { pageId: "page-1", version: 1, edits },
+      expect.anything(),
+    );
+    expect(host.went).toEqual(["back"]);
+  } finally {
+    await act(async () => root.unmount());
+    queryClient.clear();
+    vi.unstubAllGlobals();
   }
 });
