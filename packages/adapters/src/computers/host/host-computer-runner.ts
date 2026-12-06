@@ -14,6 +14,7 @@ import {
   hostComputerFileTooLargeMessage,
   hostComputerRequest,
 } from "./host-computer-protocol.js";
+import type { PanelBrowser } from "./panel-browser-protocol.js";
 
 /** Where one request's frames go. A write may wait for the transport to drain. */
 export interface HostComputerSink {
@@ -37,7 +38,11 @@ export interface HostComputerCall {
  * Runs host computer requests from any transport: the local HTTP listener and the outbound
  * device socket share validation, limits, cancellation, and error sanitizing.
  */
-export function createHostComputerRunner(options: { root: string; screen?: HostScreen }) {
+export function createHostComputerRunner(options: {
+  root: string;
+  screen?: HostScreen;
+  browser?: PanelBrowser;
+}) {
   let enabled = false;
   const active = new Map<
     AbortController,
@@ -73,6 +78,14 @@ export function createHostComputerRunner(options: { root: string; screen?: HostS
     const computer = ref(input.botId);
     const scope = { botId: input.botId, signal: context.signal };
     switch (input.method) {
+      case "pageBrowser":
+        if (!options.browser) throw new Error("The panel browser is unavailable on this device.");
+        yield await options.browser(
+          { spaceId: input.spaceId, botId: input.botId },
+          input.command,
+          context.signal,
+        );
+        break;
       case "screenObserve":
         yield await screen().observe(scope, input.app, { query: input.query });
         break;
@@ -80,7 +93,10 @@ export function createHostComputerRunner(options: { root: string; screen?: HostS
         yield await screen().act(scope, input.app, input.actions);
         break;
       case "environment":
-        yield await provider.environment();
+        yield {
+          ...(await provider.environment()),
+          ...(options.browser ? { panelBrowser: true } : {}),
+        };
         break;
       case "provision": {
         const result = await provider.provision({ botId: computer.botId, homePath: "" }, context);

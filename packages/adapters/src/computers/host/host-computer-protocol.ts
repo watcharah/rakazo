@@ -1,6 +1,7 @@
 import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
 import { z } from "zod";
 import { hostScreenMethods } from "../screens/host-screen.js";
+import { panelBrowserCommand } from "./panel-browser-protocol.js";
 
 export const HOST_COMPUTER_MAX_BYTES = 12 * 1024 * 1024;
 export const HOST_COMPUTER_MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -48,6 +49,12 @@ export const hostComputerRequest = z.discriminatedUnion("method", [
       "environment",
     ]),
   }),
+  z.object({
+    ...base,
+    method: z.literal("pageBrowser"),
+    spaceId: z.string().min(1).max(256),
+    command: panelBrowserCommand,
+  }),
   z.object({ ...base, method: z.literal("execute"), command }),
   z.object({ ...base, method: z.literal("workspaceDirectories"), directories }),
   z.object({
@@ -68,6 +75,7 @@ export const hostComputerRequest = z.discriminatedUnion("method", [
 ]);
 export type HostComputerRequest = z.infer<typeof hostComputerRequest>;
 export interface HostComputerEnvironment {
+  panelBrowser?: boolean;
   platform: string;
   home: string;
   shell: string;

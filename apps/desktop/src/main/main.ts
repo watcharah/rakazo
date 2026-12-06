@@ -5,12 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import type { HostScreen } from "@rakazo/adapters/host-screen";
 import { startUserDeviceClient } from "@rakazo/adapters/user-device-client";
-import type {
-  DesktopLocalStackState,
-  DesktopReachability,
-  DesktopSetup,
-  RakazoDesktopDevice,
-} from "@rakazo/contracts";
+import type { DesktopLocalStackState, DesktopReachability, DesktopSetup } from "@rakazo/contracts";
 import { bestEffort } from "@rakazo/logging";
 import type { Session } from "electron";
 import {
@@ -30,12 +25,12 @@ import { createBrowserAuthHandlers } from "./auth/browser-auth.js";
 import { chooseLinuxKeyring, deviceTokenCipher } from "./auth/device-token-cipher.js";
 import { associatedPasskeyRpIds } from "./auth/passkeys.js";
 import { installSessionPermissions } from "./auth/session-permissions.js";
-import { registerAside } from "./builtins/aside/aside-ipc.js";
+import { registerAside, runAsideBrowser } from "./builtins/aside/aside-ipc.js";
 import { appWindowTargets, desktop, permissionTarget } from "./desktop-state.js";
 import { createUserDeviceAccess, deviceName } from "./devices/user-device.js";
+import { registerUserDeviceIpc } from "./devices/user-device-ipc.js";
 import { createLocaleHandler, startDesktopLocale, t, withDetail } from "./i18n.js";
-import type { IpcCaller } from "./ipc/ipc.js";
-import { handleIpc, sentFrom } from "./ipc/ipc.js";
+import { handleIpc } from "./ipc/ipc.js";
 import { registerPageApps } from "./page-apps/page-apps-ipc.js";
 import { installServerHeaders } from "./setup/server-request-headers.js";
 import {
@@ -685,6 +680,11 @@ app.whenReady().then(async () => {
         token,
         root: path.join(userDataDir, "computers"),
         screen: hostScreen,
+        browser: (scope, command, signal) => {
+          if (!desktop.currentTargetUrl || new URL(desktop.currentTargetUrl).origin !== origin)
+            throw new Error("The desktop changed servers.");
+          return runAsideBrowser(scope, command, signal);
+        },
         ...events,
       }),
   });
@@ -785,7 +785,12 @@ app.whenReady().then(async () => {
     // The stack can still run with local computer access disabled.
     desktop.hostComputer = await bestEffort(
       "start the desktop computer bridge",
-      prepareHostComputer(userDataDir, bundle === null ? "docker" : "native", hostScreen),
+      prepareHostComputer(
+        userDataDir,
+        bundle === null ? "docker" : "native",
+        hostScreen,
+        runAsideBrowser,
+      ),
     );
     desktop.localStack = bundle === null ? dockerStack() : nativeStack(bundle, moving);
     prefetchForUpdate(desktop.localStack, desktop.desktopUpdater.state());
@@ -849,20 +854,7 @@ app.whenReady().then(async () => {
   handleIpc("desktop.computer.revokeAccess", async (event) => {
     if (isManagedComputerRequest(event)) await revokeLocalComputerAccess();
   });
-  /** The remote server the app window shows; null for the local stack, or once the window moved on. */
-  const remoteDeviceOrigin = (event: IpcCaller) =>
-    sentFrom("app", event) ? remoteServerOrigin() : null;
-  const deviceState = async (origin: string | null): Promise<RakazoDesktopDevice | null> => {
-    const state = origin === null ? null : desktop.userDevices?.state(origin);
-    return state ? { ...state, name: await deviceName() } : null;
-  };
-  handleIpc("desktop.device.state", (event) => deviceState(remoteDeviceOrigin(event)));
-  handleIpc("desktop.device.setAllowed", async (event, allowed) => {
-    const origin = remoteDeviceOrigin(event);
-    if (origin === null || typeof allowed !== "boolean") return null;
-    await desktop.userDevices?.setAllowed(origin, allowed);
-    return deviceState(remoteDeviceOrigin(event));
-  });
+  registerUserDeviceIpc();
   handleIpc(
     "desktop.locale.set",
     createLocaleHandler((locale) => writeUiLocale(userDataDir, locale), installApplicationMenu),

@@ -1,15 +1,23 @@
-import type { DesktopAsideEvent } from "@rakazo/contracts/builtins/aside";
+import { createHash } from "node:crypto";
+import type { PanelBrowser } from "@rakazo/adapters/panel-browser";
+import type { DesktopAsideEvent, DesktopBrowserScope } from "@rakazo/contracts/builtins/aside";
 import type { BrowserWindow, UtilityProcess } from "electron";
 import { dialog, WebContentsView } from "electron";
 import { desktop } from "../../desktop-state.js";
 import { t } from "../../i18n.js";
 import type { IpcCaller } from "../../ipc/ipc.js";
 import { handleIpc, sentFrom } from "../../ipc/ipc.js";
+import { NativePageBrowser } from "./browser-driver.js";
 import { asideBounds, asideUrl } from "./policy.js";
 import { startTerminal } from "./terminal-process.js";
 
 type Pane =
-  | { view: WebContentsView; failed: boolean }
+  | {
+      view: WebContentsView;
+      failed: boolean;
+      scope?: DesktopBrowserScope;
+      driver: NativePageBrowser;
+    }
   | { terminal: UtilityProcess; pending: number };
 const windows = new WeakMap<BrowserWindow, Map<string, Pane>>();
 const opening = new WeakMap<BrowserWindow, Set<string>>();
@@ -82,6 +90,93 @@ async function load(
   browserState(win, id, pane);
 }
 
+function validScope(value: unknown): DesktopBrowserScope | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { spaceId, botId } = value as Record<string, unknown>;
+  return typeof spaceId === "string" &&
+    spaceId.length > 0 &&
+    spaceId.length <= 256 &&
+    typeof botId === "string" &&
+    botId.length > 0 &&
+    botId.length <= 256
+    ? { spaceId, botId }
+    : undefined;
+}
+
+function createBrowserPane(win: BrowserWindow, id: string, scope?: DesktopBrowserScope) {
+  const view = new WebContentsView({
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      partition: `rakazo-aside-${win.id}`,
+    },
+  });
+  const pane = { view, failed: false, scope, driver: new NativePageBrowser(view.webContents) };
+  panes(win).set(id, pane);
+  view.setVisible(false);
+  win.contentView.addChildView(view);
+  view.webContents.setWindowOpenHandler(({ url: target }) => {
+    const next = asideUrl(target);
+    if (next) void load(win, id, pane, next);
+    return { action: "deny" };
+  });
+  const navigation = (event: Electron.Event<{ url: string }>) => {
+    if (!asideUrl(event.url)) event.preventDefault();
+  };
+  view.webContents.on("will-navigate", navigation);
+  view.webContents.on("will-redirect", navigation);
+  const changed = () => browserState(win, id, pane);
+  view.webContents.on("did-start-navigation", (_event, _url, inPlace, mainFrame) => {
+    if (mainFrame && !inPlace) pane.driver.invalidate();
+  });
+  view.webContents.on("did-navigate", changed);
+  view.webContents.on("did-navigate-in-page", changed);
+  view.webContents.on("page-title-updated", changed);
+  view.webContents.on("did-stop-loading", changed);
+  view.webContents.on("render-process-gone", () => {
+    pane.failed = true;
+    browserState(win, id, pane);
+  });
+  return pane;
+}
+
+export const runAsideBrowser: PanelBrowser = async (scope, command, signal) => {
+  signal.throwIfAborted();
+  const win = desktop.mainWindow;
+  if (!win || win.isDestroyed()) throw new Error("The desktop window is closed.");
+  const entries = panes(win);
+  const matching = [...entries].filter(
+    ([, pane]) =>
+      "view" in pane && pane.scope?.spaceId === scope.spaceId && pane.scope.botId === scope.botId,
+  );
+  let found =
+    matching.find(([, pane]) => "view" in pane && pane.view.getVisible()) ?? matching.at(-1);
+  if (!found) {
+    if (command.command !== "navigate")
+      throw new Error("Open a website in the panel before using its browser.");
+    if (entries.size >= 16) throw new Error("Close a panel tab before opening another website.");
+    const id = `browser-${createHash("sha256").update(JSON.stringify(scope)).digest("hex").slice(0, 32)}`;
+    found = [id, createBrowserPane(win, id, scope)];
+  }
+  const [id, pane] = found;
+  if (!("view" in pane)) throw new Error("The browser tab is unavailable.");
+  const announce = () =>
+    emit(win, {
+      type: "open-browser",
+      ...scope,
+      id,
+      url: pane.view.webContents.getURL(),
+      title: pane.view.webContents.getTitle(),
+    });
+  announce();
+  const result = await pane.driver.run(command, signal);
+  if (desktop.mainWindow !== win || win.isDestroyed())
+    throw new Error("The desktop changed servers.");
+  announce();
+  return result;
+};
+
 async function openPane(event: IpcCaller, input: unknown): Promise<boolean> {
   const win = desktop.mainWindow;
   if (!win || !input || typeof input !== "object") return false;
@@ -130,37 +225,8 @@ async function openPane(event: IpcCaller, input: unknown): Promise<boolean> {
       }
       return true;
     }
-    const view = new WebContentsView({
-      webPreferences: {
-        nodeIntegration: false,
-        contextIsolation: true,
-        sandbox: true,
-        partition: `rakazo-aside-${win.id}`,
-      },
-    });
-    const pane = { view, failed: false };
-    entries.set(id, pane);
-    view.setVisible(false);
-    win.contentView.addChildView(view);
-    view.webContents.setWindowOpenHandler(({ url: target }) => {
-      const next = asideUrl(target);
-      if (next) void load(win, id, pane, next);
-      return { action: "deny" };
-    });
-    const navigation = (event: Electron.Event<{ url: string }>) => {
-      if (!asideUrl(event.url)) event.preventDefault();
-    };
-    view.webContents.on("will-navigate", navigation);
-    view.webContents.on("will-redirect", navigation);
-    const changed = () => browserState(win, id, pane);
-    view.webContents.on("did-navigate", changed);
-    view.webContents.on("did-navigate-in-page", changed);
-    view.webContents.on("page-title-updated", changed);
-    view.webContents.on("did-stop-loading", changed);
-    view.webContents.on("render-process-gone", () => {
-      pane.failed = true;
-      browserState(win, id, pane);
-    });
+    const scope = validScope(value.scope);
+    const pane = createBrowserPane(win, id, scope);
     void load(win, id, pane, url!);
     return true;
   } finally {

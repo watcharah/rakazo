@@ -22,6 +22,14 @@ JSX Pages also offer **Edit page**. Users select rendered text and save it witho
 
 Text edits live in a `rakazo-text-edits:1` comment at the end of the source. The compiler carries them into the viewer; previews, sharing and exports use the same runtime. Each edit names a text node's position and original text, so a changed data value is never replaced with an edit meant for a different value. The authored JSX stays intact. Action controls and SVG chart labels are not text-editing targets.
 
+## Bot browser control
+
+The owner's own chat runs use a paired desktop's panel browser when that desktop advertises the capability. The existing native computer consent still applies. Browser tools navigate, read, click and type in the same tab opened with **Enter a URL**, and open the panel when its bot is active. A run keeps its chosen device across approval resumes. Disconnecting it reports an error instead of continuing in another browser.
+
+Other clients keep using the bot computer when no capable desktop is paired. Helpers and messages that cannot use the owner's computer cannot use its panel browser either. Uploads from the bot computer and automatic secure payment fields without an element ref are refused explicitly; they do not gain access to local files or unrelated browser windows.
+
+The desktop keeps CDP inside its own embedded view, with no debugging listener. Page helpers run in isolated worlds. Purchase checks reuse the sandbox browser's policy script, copied by the desktop build.
+
 ## Upstream integration points
 
 The chat shell calls `useAsideBuiltin` and supplies its header action, side panel extension and page actions to small render slots. Those slots contain no feature implementation. The API and RPC contract compose the document routes through object spreads. The existing `save_page` tool reads and writes editable documents while keeping its normal ownership and approval checks.
@@ -34,4 +42,4 @@ When rebasing a fork, keep these integration points and dependency entries, then
 
 ## Verification
 
-Feature unit tests live beside the modules. Web UI coverage is in `apps/web/e2e/shell/aside-pages.spec.ts`; native terminal coverage is in the desktop smoke suite. Leave the browser and Electron E2E suites to CI as described in `AGENTS.md`.
+Feature unit tests live beside the modules. Web UI coverage is in `apps/web/e2e/shell/aside-pages.spec.ts`; native browser coverage is in `apps/desktop/e2e/browser-panel.spec.ts`, and native terminal coverage is in the desktop smoke suite. Leave the full browser and Electron E2E suites to CI as described in `AGENTS.md`.

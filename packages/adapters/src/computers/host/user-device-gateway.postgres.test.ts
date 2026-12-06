@@ -62,6 +62,38 @@ describePostgres("user devices (PostgreSQL)", () => {
   });
   afterAll(async () => close?.());
 
+  it("persists a desktop's browser capability for another API process", async () => {
+    const session = await prisma.session.create({
+      data: {
+        id: `${suffix}-browser-session`,
+        token: `${suffix}-browser-session-token`,
+        userId,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const token = createUserDeviceToken();
+    const device = await prisma.userDevice.create({
+      data: {
+        userId,
+        name: "Browser desktop",
+        platform: "darwin",
+        tokenHash: hashUserDeviceToken(token),
+        sessionId: session.id,
+      },
+    });
+    const hub = new UserDeviceHub({ prisma: raw, address: "http://127.0.0.1:1" });
+    hubs.push(hub);
+    await hub.attach(device, new Socket(), true);
+    const otherProcess = new UserDevices({
+      prisma: raw,
+      forwardSecret: userDeviceForwardSecret("k"),
+    });
+    expect(await otherProcess.connected(userId, device.id)).toMatchObject({ panelBrowser: true });
+    await hub.attach(device, new Socket());
+    expect(await otherProcess.connected(userId, device.id)).not.toHaveProperty("panelBrowser");
+    await prisma.userDevice.delete({ where: { id: device.id } });
+  });
+
   it("routes a user's request through the connection row and forgets revoked devices", async () => {
     const session = await prisma.session.create({
       data: {

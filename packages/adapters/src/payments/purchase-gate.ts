@@ -248,7 +248,9 @@ export async function detectPurchase(
   let dialog: string | undefined;
   let computer: Awaited<ReturnType<RunContext["computer"]["get"]>>;
   try {
-    computer = await ctx.computer.get("tool", name);
+    computer =
+      (name === "browser_act" ? await browser.target?.(ctx.context) : undefined) ??
+      (await ctx.computer.get("tool", name));
   } catch {
     ctx.context.signal.throwIfAborted();
     // No computer, so the tool itself fails and nothing on a page is pressed.

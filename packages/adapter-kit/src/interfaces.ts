@@ -847,6 +847,8 @@ export interface WebProvider extends WebSearchProvider, WebFetchProvider {
  * for web pages; use computer_act when the page tool cannot operate or the task needs the desktop.
  */
 export interface BrowserProvider {
+  /** An owned browser can run independently of the bot computer. */
+  target?(context: AdapterContext): Promise<ComputerRef | undefined>;
   describe(): AdapterDescriptor<BrowserCapabilities>;
   navigate(
     computer: ComputerRef,

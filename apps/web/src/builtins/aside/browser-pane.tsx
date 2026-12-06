@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { DesktopAside } from "@rakazo/contracts/builtins/aside";
+import type { DesktopAside, DesktopBrowserScope } from "@rakazo/contracts/builtins/aside";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { Button, Field, FieldGroup, FieldLabel, Input } from "@rakazo/ui-web";
 import { ArrowLeft, ArrowRight, RotateCw } from "lucide-react";
@@ -12,19 +12,29 @@ export default function BrowserPane({
   bridge,
   visible,
   onTitle,
+  initialUrl,
+  alreadyOpen = false,
+  scope,
 }: {
+  initialUrl?: string;
+  alreadyOpen?: boolean;
+  scope?: DesktopBrowserScope;
   id: string;
   bridge: DesktopAside;
   visible: boolean;
   onTitle: (title: string) => void;
 }) {
   const { t } = useLingui();
-  const [address, setAddress] = useState("");
-  const [opened, setOpened] = useState(false);
+  const [address, setAddress] = useState(initialUrl ?? "");
+  const [opened, setOpened] = useState(alreadyOpen);
   const [state, setState] = useState({ back: false, forward: false, failed: false });
   const [error, setError] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const opening = useRef(false);
+  useEffect(() => {
+    if (initialUrl) setAddress(initialUrl);
+    if (alreadyOpen) setOpened(true);
+  }, [initialUrl, alreadyOpen]);
   useEffect(
     () =>
       bridge.onEvent((event) => {
@@ -83,7 +93,7 @@ export default function BrowserPane({
     try {
       const ok = opened
         ? await bridge.navigate(id, url)
-        : await bridge.open({ id, kind: "browser", url });
+        : await bridge.open({ id, kind: "browser", url, scope });
       setError(!ok);
       if (ok) setOpened(true);
     } catch {

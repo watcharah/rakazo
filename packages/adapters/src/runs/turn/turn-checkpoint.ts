@@ -45,6 +45,7 @@ export interface TurnCheckpoint {
   resultOrigins?: [executionId: string, origins: string[]][];
   /** See RunState.markedOutsideContent; absent on checkpoints that predate it. */
   markedOutsideContent?: boolean;
+  panelBrowserDeviceId?: string | null;
   /** Executor-assigned occurrences include canonical arguments and the paused call. */
   effectOccurrences?: Array<{ executionId: string; fingerprint: string; occurrence: number }>;
   /** Tool calls the turn made before it was saved; the resumed turn counts on from here. */

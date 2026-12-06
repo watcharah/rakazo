@@ -284,7 +284,11 @@ async function dispatchTool(
       refusal("memory_tool_unavailable", "This memory tool is unavailable in this run."),
     );
   }
-  if (COMPUTER_TOOL_NAMES.has(name) && ctx.computer?.available === false) {
+  if (
+    COMPUTER_TOOL_NAMES.has(name) &&
+    ctx.computer?.available === false &&
+    !(PAGE_BROWSER_TOOL_NAMES.has(name) && ctx.computer.pageBrowserAllowed)
+  ) {
     return refuse(refusal("computer_unavailable", computerUnavailableToolReason(name)));
   }
   if (PAGE_BROWSER_TOOL_NAMES.has(name) && !ctx.computer.pageBrowserAllowed) {

@@ -25,6 +25,7 @@ export function withHostComputerScreen(
   // runs offer its tools by what is listed, and that must not change while access stays on.
   // Forgotten whenever access is found off, so a new access period lists it only once it answers.
   let lastPlatform: string | undefined;
+  let panelBrowser = false;
 
   // Approvals count from the latest settings change, so turning access off and on asks again.
   async function enabledSince() {
@@ -38,6 +39,7 @@ export function withHostComputerScreen(
   async function hostDevice(): Promise<UserDevice | null> {
     if (!(await enabledSince())) {
       lastPlatform = undefined;
+      panelBrowser = false;
       return null;
     }
     try {
@@ -47,13 +49,17 @@ export function withHostComputerScreen(
         AbortSignal.timeout(5_000),
       ))
         environment = value;
-      if (environment) lastPlatform = environment.platform;
+      if (environment) {
+        lastPlatform = environment.platform;
+        panelBrowser = environment.panelBrowser === true;
+      }
       return environment
         ? {
             deviceId: HOST_COMPUTER_DEVICE_ID,
             name: "This computer",
             platform: environment.platform,
             screenOnly: true,
+            ...(panelBrowser ? { panelBrowser: true } : {}),
           }
         : null;
     } catch {
@@ -81,6 +87,7 @@ export function withHostComputerScreen(
               platform,
               connected: Boolean(local),
               screenOnly: true,
+              ...(panelBrowser ? { panelBrowser: true } : {}),
               bound: Boolean(local) && !paired.some((device) => device.bound),
             },
           ]
@@ -100,7 +107,11 @@ export function withHostComputerScreen(
         yield* devices.request<T>(userId, request, signal, deviceId);
         return;
       }
-      if (request.method !== "screenObserve" && request.method !== "screenAct")
+      if (
+        request.method !== "screenObserve" &&
+        request.method !== "screenAct" &&
+        request.method !== "pageBrowser"
+      )
         throw new Error("Only screen control reaches this computer this way");
       if (!(await enabledSince())) throw new UserDeviceOfflineError();
       yield* host.stream<T>(request, signal);

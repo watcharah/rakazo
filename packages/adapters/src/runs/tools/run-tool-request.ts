@@ -78,7 +78,11 @@ import {
 } from "../lifecycle/run-effects.js";
 import { fleetPrepareDeps } from "../turn/run-model.js";
 import { refusal } from "../turn/tool-refusal.js";
-import { BUILTIN_AGENT_TOOL_NAMES, FLEET_WRITE_TOOL_NAMES_SET } from "./run-tool-selection.js";
+import {
+  BUILTIN_AGENT_TOOL_NAMES,
+  FLEET_WRITE_TOOL_NAMES_SET,
+  PAGE_BROWSER_TOOL_NAMES,
+} from "./run-tool-selection.js";
 import { holdSharedPageSave } from "./run-tools-pages.js";
 import { scheduleCreateRefusal, scheduleUpdatePreview } from "./run-tools-tasks.js";
 import { USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
@@ -484,7 +488,11 @@ export async function prepareToolRequest(
     );
   }
   // Before the gate, so a run that may never reach the user's computer shows no approval card.
-  if (USER_COMPUTER_TOOLS.has(name) || name === "user_computer_list") {
+  if (
+    USER_COMPUTER_TOOLS.has(name) ||
+    name === "user_computer_list" ||
+    (ctx.state.panelBrowserDeviceId && PAGE_BROWSER_TOOL_NAMES.has(name))
+  ) {
     if (!ctx.source.userComputerOwner || !deps.userDevices)
       return refusal(
         "user_computer_unavailable",

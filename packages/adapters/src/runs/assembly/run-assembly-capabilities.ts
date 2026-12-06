@@ -18,7 +18,7 @@ import { createApprovedEffectReplayQueue } from "../../approvals/approval-effect
 import { appendOutsideText, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
 import { loadGroupContext } from "../../bots/group-handoff.js";
 import { USER_CLOUD_AGENT_KEY_PREFIX } from "../../cloud-agents/cloud-agent-factory.js";
-import { diskNoteInstruction, recordComputerDisk } from "../../computers/computer-disk.js";
+import { recordComputerDisk } from "../../computers/computer-disk.js";
 import { scheduleComputerSleep } from "../../computers/computer-idle.js";
 import {
   provisionComputer,
@@ -28,7 +28,6 @@ import {
 import { resolveComputerRunModel } from "../../computers/computer-model-settings.js";
 import { checkpointRunComputerWorkspace } from "../../computers/computer-workspace.js";
 import { sandboxKindCapabilities } from "../../computers/sandbox/sandbox-kind-capabilities.js";
-import { teamWorkspaceInstruction } from "../../computers/screens/computer-support.prompt.js";
 import { grantedPhones } from "../../devices/registry/paired-phones.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
@@ -93,14 +92,7 @@ import { historyReplaysOutsideContent, historyToolResults } from "../turn/tool-s
 import type { ThreadHistory, TurnContext } from "./run-assembly-history.js";
 import type { ConnectedRun, RunRecords, SavedTurn } from "./run-assembly-records.js";
 import { lazyRunComputer } from "./run-computer.js";
-import {
-  BOT_DIRECTORY_LIMIT,
-  COMPUTER_USE_INSTRUCTION,
-  dockerComputerToolInstruction,
-  hostComputerInstruction,
-  PRIVATE_WORKSPACE_INSTRUCTION,
-  persistentComputerInstruction,
-} from "./run-instructions.prompt.js";
+import { BOT_DIRECTORY_LIMIT } from "./run-instructions.prompt.js";
 import { runReplyMode } from "./run-replies.prompt.js";
 import { createRunTrustLoaders } from "./run-trust.js";
 
@@ -561,7 +553,6 @@ export async function resolveRunCapabilities(
     modelSeesImages ||
     Boolean(computerModel || checkpointModelResolver);
   const graphicalToolsAllowed = graphical && acceptsImages && !heldForTakeover;
-  const pageBrowserAllowed = graphical && browser.describe().capabilities.page && !heldForTakeover;
   const disabledBuiltinTools = disabledBuiltinToolSet(bot.disabledBuiltinTools);
   const replyMode = runReplyMode(run.trigger, bot.replyMode, disabledBuiltinTools);
   const emailName = deps.inboundEmailDomain
@@ -587,15 +578,12 @@ export async function resolveRunCapabilities(
     botUserId: bot.userId,
     ownerComputerRoutine: parts.records.ownerComputerRoutine,
   });
+  let panelBrowserDeviceId: string | undefined;
   let userComputer: UserComputerState;
   let userComputerShell = false;
   let userComputerScreen = false;
   let userComputerConnected: boolean | undefined;
-  if (
-    userComputerOwnerId &&
-    deps.userDevices &&
-    !disabledBuiltinTools.has(USER_COMPUTER_SHELL_TOOL)
-  ) {
+  if (userComputerOwnerId && deps.userDevices) {
     // Offered by what is paired, never by what is connected now: a desktop connecting or
     // disconnecting would otherwise change the tools and system prompt, the provider's whole
     // cached prefix. Each call checks the connection again, and the turn says whether it is up.
@@ -604,14 +592,25 @@ export async function resolveRunCapabilities(
       deps.userDevices.list(userComputerOwnerId),
     );
     if (computers?.length) {
-      userComputerShell = computers.some((computer) => !computer.screenOnly);
-      userComputerScreen = computers.some((computer) => hasScreenControl(computer.platform));
+      panelBrowserDeviceId = (
+        computers.find((computer) => computer.bound && computer.panelBrowser) ??
+        computers.find((computer) => computer.panelBrowser)
+      )?.deviceId;
+      userComputerShell =
+        !disabledBuiltinTools.has(USER_COMPUTER_SHELL_TOOL) &&
+        computers.some((computer) => !computer.screenOnly);
+      userComputerScreen =
+        !disabledBuiltinTools.has(USER_COMPUTER_SHELL_TOOL) &&
+        computers.some((computer) => hasScreenControl(computer.platform));
       if (userComputerShell || userComputerScreen) {
         userComputer = "paired";
         userComputerConnected = computers.some((computer) => computer.connected);
       }
     } else if (computers) userComputer = "unpaired";
   }
+  const pageBrowserAllowed =
+    !heldForTakeover &&
+    (Boolean(panelBrowserDeviceId) || (graphical && browser.describe().capabilities.page));
   // Offered by the grant, like a paired computer: each call checks the phone again.
   const phoneAppUsage = Boolean(
     userComputerOwnerId &&
@@ -659,6 +658,7 @@ export async function resolveRunCapabilities(
     graphicalToolsAllowed,
     computerScreenshotAllowed: graphical && !heldForTakeover,
     pageBrowserAllowed,
+    panelBrowserDeviceId,
     disabledBuiltinTools,
     replyMode,
     emailName,
@@ -926,71 +926,5 @@ export async function selectRunTools(
 
 export type SelectedRunTools = Awaited<ReturnType<typeof selectRunTools>>;
 
-export async function loadComputerInstructions(
-  hold: RunHold,
-  parts: {
-    records: RunRecords;
-    connected: ConnectedRun;
-    computer: PreparedRunComputer;
-    capabilities: RunCapabilities;
-    tools: SelectedRunTools;
-  },
-) {
-  const { deps } = hold;
-  const { heldForTakeover } = hold.takeover;
-  const { bot } = parts.records;
-  const { context } = parts.connected;
-  const { computerAvailable, computerKind, computerMode, graphical, storedComputer } =
-    parts.computer;
-  if (!computerAvailable)
-    return { hostEnvironment: undefined, computerInstruction: "", workspaceInstruction: "" };
-  const { disabledBuiltinTools, graphicalToolsAllowed } = parts.capabilities;
-  const { tools } = parts.tools;
-  const baseComputerInstruction = persistentComputerInstruction({
-    heldForTakeover,
-    graphicalToolsAllowed,
-    graphical,
-    disabled: disabledBuiltinTools,
-  });
-  const offeredToolNames = new Set(tools.map((tool) => tool.name));
-  const dockerToolInstruction = dockerComputerToolInstruction(
-    computerKind,
-    disabledBuiltinTools,
-    offeredToolNames,
-  );
-  const hostEnvironment = sandboxKindCapabilities(computerKind).nativeShell
-    ? await deps.sandbox
-        .environment?.(
-          {
-            id: storedComputer.providerRef ?? storedComputer.id,
-            botId: storedComputer.homeKey,
-            kind: computerKind,
-            providerRef: storedComputer.providerRef ?? "",
-          },
-          {
-            ...context,
-            signal: AbortSignal.any([context.signal, AbortSignal.timeout(2000)]),
-          },
-        )
-        .catch(() => undefined)
-    : undefined;
-  const hostInstruction = hostEnvironment
-    ? hostComputerInstruction(computerKind, hostEnvironment)
-    : undefined;
-  const computerInstruction = [
-    COMPUTER_USE_INSTRUCTION,
-    hostInstruction
-      ? `${baseComputerInstruction} ${hostInstruction}`
-      : dockerToolInstruction
-        ? `${baseComputerInstruction} ${dockerToolInstruction}`
-        : baseComputerInstruction,
-    diskNoteInstruction(storedComputer),
-  ]
-    .filter(Boolean)
-    .join(" ");
-  const workspaceInstruction =
-    computerMode === "team" ? teamWorkspaceInstruction(bot.id) : PRIVATE_WORKSPACE_INSTRUCTION;
-  return { hostEnvironment, computerInstruction, workspaceInstruction };
-}
-
-export type ComputerInstructions = Awaited<ReturnType<typeof loadComputerInstructions>>;
+export type { ComputerInstructions } from "./run-computer-instructions.js";
+export { loadComputerInstructions } from "./run-computer-instructions.js";

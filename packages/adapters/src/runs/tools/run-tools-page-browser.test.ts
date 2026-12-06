@@ -289,6 +289,7 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
         get,
       },
       state: { screen },
+      providers: { browser: new FakeBrowserProvider() },
       secrets: new Set<string>(),
     };
     const call = {

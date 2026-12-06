@@ -4870,6 +4870,47 @@ describe("retry of an action a person denied in the same run", () => {
   });
 });
 
+it("routes browser tools to an owner's paired panel without a graphical sandbox", async () => {
+  const requests: HostComputerRequest[] = [];
+  const device = {
+    deviceId: "panel-device",
+    name: "Desktop",
+    platform: "darwin",
+    panelBrowser: true,
+  };
+  const userDevices: UserDeviceGateway = {
+    connected: async () => device,
+    list: async () => [{ ...device, connected: true, bound: true }],
+    pairedSince: async () => new Date(0),
+    async *request<T>(_owner: string, request: HostComputerRequest) {
+      requests.push(request);
+      yield {
+        ok: true,
+        url: "https://example.test",
+        title: "Owner's panel",
+        tree: "Sample page",
+        elements: [],
+      } as T;
+    },
+  };
+  const f = fixture({
+    name: "browser_navigate",
+    builtin: true,
+    sourceRole: "user",
+    userDevices,
+  });
+  f.setCalls([{ args: { url: "https://example.test" }, executionId: "call-1" }]);
+  await f.run();
+  expect(requests).toEqual([
+    expect.objectContaining({
+      method: "pageBrowser",
+      botId: "bot-1",
+      command: expect.objectContaining({ command: "navigate" }),
+    }),
+  ]);
+  expect(JSON.stringify(f.results)).toContain("Owner's panel");
+});
+
 describe("user_computer_shell", () => {
   const device = { deviceId: "device-1", name: "Laptop", platform: "darwin" };
   function devices(connected = true, paired = connected, pairedAt = new Date(0)) {

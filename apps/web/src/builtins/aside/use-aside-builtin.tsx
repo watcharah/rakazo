@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, Me, PageDetail } from "@rakazo/contracts";
+import type { DesktopBrowserOpen } from "@rakazo/contracts/builtins/aside";
 import { Button } from "@rakazo/ui-web";
 import { Minimize2, PanelRight, Pencil } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
@@ -25,6 +26,23 @@ export function useAsideBuiltin(
   const active = panel === "aside";
   const [opened, setOpened] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [browserRequest, setBrowserRequest] = useState<DesktopBrowserOpen | null>(null);
+  const browserConsumed = useCallback(() => setBrowserRequest(null), []);
+  useEffect(
+    () =>
+      bridge?.onEvent((event) => {
+        if (
+          event.type !== "open-browser" ||
+          event.spaceId !== owner?.spaceId ||
+          event.botId !== bot?.id
+        )
+          return;
+        setExpanded(false);
+        setBrowserRequest(event);
+        setPanel("aside");
+      }),
+    [bridge, owner?.spaceId, bot?.id, setPanel],
+  );
   const openPage = useCallback(
     (pageId: string) => {
       setExpanded(false);
@@ -51,6 +69,9 @@ export function useAsideBuiltin(
                 groupId={group?.id}
                 storageKey={key}
                 pages={pages}
+                browserRequest={browserRequest}
+                onBrowserConsumed={browserConsumed}
+                spaceId={owner?.spaceId}
                 expanded={expanded}
                 onExpand={() => setExpanded((value) => !value)}
                 onClose={() => setPanel(null)}

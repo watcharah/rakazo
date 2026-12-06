@@ -1,4 +1,4 @@
-import { chmod, stat } from "node:fs/promises";
+import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { build } from "esbuild";
@@ -20,6 +20,14 @@ export async function prepareTerminal() {
 
 export async function buildDesktopAside(root) {
   await prepareTerminal();
+  const browser = await readFile(
+    path.resolve(root, "../../infra/sandboxes/computer/rakazo-page-browser"),
+    "utf8",
+  );
+  const purchase = browser.match(/PURCHASE_HELPERS = r"""([\s\S]*?)"""/);
+  if (!purchase) throw new Error("Page browser purchase policy is missing");
+  await mkdir(path.join(root, "dist"), { recursive: true });
+  await writeFile(path.join(root, "dist", "browser-purchase.js"), purchase[1]);
   await build({
     absWorkingDir: root,
     entryPoints: ["src/main/builtins/aside/terminal-worker.ts"],

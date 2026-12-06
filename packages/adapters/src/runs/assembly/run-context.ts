@@ -253,6 +253,7 @@ export interface RunState {
   walletHosts: Set<string>;
   /** Where the page browser last said its page was, which picks a login's site to fill on. */
   pageUrl?: string;
+  panelBrowserDeviceId?: string | null;
   /**
    * The origins each page tool call's results came from, by execution id, kept across attempts:
    * a credential provider fill tells the login's own site from outside content by them. A
@@ -597,6 +598,7 @@ export async function saveTurnCheckpoint(
   saved.ownInstructionsBaseline = ctx.state.ownInstructionsBaseline;
   if (ctx.state.resultOrigins)
     saved.resultOrigins = [...ctx.state.resultOrigins].map(([id, origins]) => [id, [...origins]]);
+  saved.panelBrowserDeviceId = ctx.state.panelBrowserDeviceId ?? null;
   saved.markedOutsideContent = ctx.state.markedOutsideContent === true;
   if (reply) saved.reply = reply;
   await saveRunTurnCheckpoint(deps.prisma, run, workerId, fence, JSON.stringify(saved));
@@ -719,6 +721,8 @@ export function restoreTurnCheckpointEffects(
     // baseline must match it, not the current row. Checkpoints without one (older saves)
     // leave it undefined, which refuses own instruction writes in this attempt.
     ctx.state.ownInstructionsBaseline = saved.ownInstructionsBaseline;
+    ctx.state.panelBrowserDeviceId =
+      typeof saved.panelBrowserDeviceId === "string" ? saved.panelBrowserDeviceId : null;
     if (saved.resultOrigins)
       ctx.state.resultOrigins = new Map(
         saved.resultOrigins.map(([id, origins]) => [String(id), new Set(origins.map(String))]),

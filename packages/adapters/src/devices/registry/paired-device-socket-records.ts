@@ -17,11 +17,13 @@ export function recordPairedDesktopConnection(
     connectionId,
     address,
     now,
+    panelBrowser = false,
   }: {
     deviceId: string;
     connectionId: string;
     address: string;
     now: Date;
+    panelBrowser?: boolean;
   },
 ) {
   return runAsSystem("record a user device connection", () =>
@@ -31,7 +33,10 @@ export function recordPairedDesktopConnection(
         create: { deviceId, connectionId, address, connectedAt: now, heartbeatAt: now },
         update: { connectionId, address, connectedAt: now, heartbeatAt: now },
       });
-      await tx.userDevice.update({ where: { id: deviceId }, data: { lastSeenAt: now } });
+      await tx.userDevice.update({
+        where: { id: deviceId },
+        data: { lastSeenAt: now, panelBrowser },
+      });
     }),
   );
 }

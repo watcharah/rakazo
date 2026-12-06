@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { startHostComputerServer } from "@rakazo/adapters/host-computer-server";
 import type { HostScreen } from "@rakazo/adapters/host-screen";
+import type { PanelBrowser } from "@rakazo/adapters/panel-browser";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
 import type { StackChoice } from "./docker-move.js";
 
@@ -11,6 +12,7 @@ export async function prepareHostComputer(
   userDataDir: string,
   stack: StackChoice,
   screen?: HostScreen,
+  browser?: PanelBrowser,
 ) {
   const configFile = path.join(userDataDir, "host-computer.json");
   const consentFile = path.join(userDataDir, "host-computer-consent");
@@ -27,7 +29,7 @@ export async function prepareHostComputer(
   }
   let server: Awaited<ReturnType<typeof startHostComputerServer>>;
   const hostname = stack === "native" ? "127.0.0.1" : "0.0.0.0";
-  const options = { root: path.join(userDataDir, "computers"), token, screen, hostname };
+  const options = { root: path.join(userDataDir, "computers"), token, screen, browser, hostname };
   try {
     server = await startHostComputerServer({ ...options, port });
   } catch (error) {

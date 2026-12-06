@@ -1,6 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PageDetail } from "@rakazo/contracts";
-import type { DesktopAside } from "@rakazo/contracts/builtins/aside";
+import type {
+  DesktopAside,
+  DesktopBrowserOpen,
+  DesktopBrowserScope,
+} from "@rakazo/contracts/builtins/aside";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import {
   Button,
@@ -34,7 +38,8 @@ const PageEditor = lazy(() => import("./page-editor"));
 const PageReader = lazy(() => import("./page-reader"));
 
 type Tab = { id: string; title: string } & (
-  | { kind: "browser" | "terminal" }
+  | { kind: "browser"; scope?: DesktopBrowserScope; native?: boolean; url?: string }
+  | { kind: "terminal" }
   | { kind: "page"; pageId?: string; botId?: string; groupId?: string; mode?: AsidePageMode }
 );
 
@@ -68,6 +73,9 @@ export default function AsidePanel({
   onExpand,
   onClose,
   pages,
+  browserRequest,
+  onBrowserConsumed,
+  spaceId,
 }: {
   bridge?: DesktopAside;
   visible: boolean;
@@ -78,6 +86,9 @@ export default function AsidePanel({
   onExpand: () => void;
   onClose: () => void;
   pages: AsidePages;
+  browserRequest?: DesktopBrowserOpen | null;
+  onBrowserConsumed?: () => void;
+  spaceId?: string;
 }) {
   const { t } = useLingui();
   const session = usePageSession();
@@ -101,6 +112,25 @@ export default function AsidePanel({
     setSelected(id);
     consumed();
   }, [request, consumed, tabs, botId, groupId]);
+  useEffect(() => {
+    if (!browserRequest) return;
+    const { id, url, title, spaceId, botId } = browserRequest;
+    setTabs((current) => {
+      const tab: Tab = {
+        id,
+        kind: "browser",
+        title: title || t`Browser`,
+        url,
+        native: true,
+        scope: { spaceId, botId },
+      };
+      return current.some((item) => item.id === id)
+        ? current.map((item) => (item.id === id ? tab : item))
+        : [...current, tab];
+    });
+    setSelected(id);
+    onBrowserConsumed?.();
+  }, [browserRequest, onBrowserConsumed, t]);
   const currentPage = tabs.find((tab) => tab.id === selected);
   const pageContext =
     visible &&
@@ -138,7 +168,14 @@ export default function AsidePanel({
     const tab: Tab =
       kind === "page"
         ? { id, kind, title: t`Untitled page`, botId, groupId }
-        : { id, kind, title: kind === "browser" ? t`Browser` : t`Terminal` };
+        : kind === "browser"
+          ? {
+              id,
+              kind,
+              title: t`Browser`,
+              scope: spaceId && botId ? { spaceId, botId } : undefined,
+            }
+          : { id, kind, title: t`Terminal` };
     setTabs((current) => [...current, tab]);
     setSelected(id);
   }
@@ -299,6 +336,9 @@ export default function AsidePanel({
               <BrowserPane
                 id={tab.id}
                 bridge={bridge}
+                initialUrl={tab.url}
+                alreadyOpen={tab.native}
+                scope={tab.scope}
                 visible={visible && tab.id === selected}
                 onTitle={(title) => rename(tab.id, title)}
               />

@@ -188,6 +188,23 @@ describe("selectBuiltinToolsForRun", () => {
     expect(scheduleFor(true, false)).not.toContain("create_child_routine");
   });
 
+  it("offers an independent page browser without offering bot computer commands", () => {
+    const names = selectBuiltinToolsForRun({
+      computerAvailable: false,
+      graphicalToolsAllowed: false,
+      pageBrowserAllowed: true,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+    }).map((tool) => tool.name);
+    expect(names).toEqual(
+      expect.arrayContaining(["browser_navigate", "browser_snapshot", "browser_act"]),
+    );
+    expect(names).not.toContain("shell");
+    expect(names).not.toContain("computer_act");
+  });
+
   it("hides bot computer tools when no computer is configured while keeping user computer and non-computer tools", () => {
     const offered = selectBuiltinToolsForRun({
       computerAvailable: false,

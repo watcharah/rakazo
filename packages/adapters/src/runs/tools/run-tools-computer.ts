@@ -231,13 +231,18 @@ function releaseUnpressedPayment(ctx: RunContext, call: ToolCall): Promise<void>
 export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   const { deps, run, bot, context } = ctx;
   const { name, args } = call;
-  const blocked = await screenBlocked(ctx, name === "browser_snapshot");
+  if (ctx.computer.heldForTakeover)
+    return call.finish({ error: DESKTOP_HELD_FOR_TAKEOVER_MESSAGE });
+  const browserTarget = await ctx.providers.browser.target?.(context);
+  const blocked = browserTarget ? undefined : await screenBlocked(ctx, name === "browser_snapshot");
   if (blocked) return call.finish({ error: blocked });
   if (name !== "browser_snapshot") ctx.computer.checkpoint.markDirty();
   // Pages can echo a filled login (e.g. a username field), so scrub every page result.
   const redactions = () => [...ctx.secrets];
   const desktopTools =
-    ctx.computer.graphicalToolsAllowed && builtinOffered(ctx.tools.disabled, "computer_act");
+    !browserTarget &&
+    ctx.computer.graphicalToolsAllowed &&
+    builtinOffered(ctx.tools.disabled, "computer_act");
   // A file the page downloads goes to the bot's own Downloads folder. Its name is redacted like any
   // page text, so one that echoes a secret is listed under another name than it has on disk.
   const downloads = {
@@ -288,15 +293,21 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
     const loginFills: { origin: string; sites: string[]; index: number }[] = [];
     const result = tool
       ? redactBrowserResult(
-          await tool(pageUrlTrackingBrowser, await ctx.computer.get("tool", name), context, args, {
-            desktopTools,
-            downloads,
-          }),
+          await tool(
+            pageUrlTrackingBrowser,
+            browserTarget ?? (await ctx.computer.get("tool", name)),
+            context,
+            args,
+            {
+              desktopTools,
+              downloads,
+            },
+          ),
           redactions(),
         )
       : await browserActFromTool(
           pageUrlTrackingBrowser,
-          await ctx.computer.get("tool", name),
+          browserTarget ?? (await ctx.computer.get("tool", name)),
           context,
           args,
           {

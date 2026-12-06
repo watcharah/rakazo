@@ -31,9 +31,11 @@ export interface UserDevice {
   platform: string;
   /** Only its screen is offered: commands there already run as the bot's own computer. */
   screenOnly?: boolean;
+  panelBrowser?: boolean;
 }
 
-export type UserComputerSummary = UserDeviceSummary & Pick<UserDevice, "screenOnly">;
+export type UserComputerSummary = UserDeviceSummary &
+  Pick<UserDevice, "screenOnly" | "panelBrowser">;
 
 /** How runs reach the requesting user's connected device, from any API or worker process. */
 export interface UserDeviceGateway {

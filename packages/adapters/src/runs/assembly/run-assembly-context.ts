@@ -10,6 +10,7 @@ import {
 import { bestEffort } from "@rakazo/logging";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
 import { parsePlaybook } from "../../bots/teaching-session.js";
+import { withPanelBrowser } from "../../computers/host/panel-browser-provider.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
 import { routineEnded } from "../../routines/routine-end.js";
 import { lateRoutineRunInstruction } from "../../routines/routine-lateness.prompt.js";
@@ -124,6 +125,7 @@ export async function createRunContext(
     graphicalToolsAllowed,
     ownerStartedRun,
     pageBrowserAllowed,
+    panelBrowserDeviceId,
     replyMode,
     userComputerOwnerId,
     voiceCall,
@@ -171,6 +173,7 @@ export async function createRunContext(
     ownInstructionsBaseline: bot.instructions ?? "",
     earlierAttempt: undefined,
     walletHosts: new Set(),
+    panelBrowserDeviceId: panelBrowserDeviceId ?? null,
     vaultUses: new Set(),
     handedOff: false,
     terminalCheckpointComplete: false,
@@ -187,7 +190,23 @@ export async function createRunContext(
 
   const ctx: RunContext = {
     deps,
-    providers: { web, mediaGeneration, media: parts.media, paidServices, browser, cloudAgent },
+    providers: {
+      web,
+      mediaGeneration,
+      media: parts.media,
+      paidServices,
+      browser:
+        userComputerOwnerId && deps.userDevices
+          ? withPanelBrowser(browser, {
+              devices: deps.userDevices,
+              owner: userComputerOwnerId,
+              botId: bot.id,
+              spaceId: run.spaceId,
+              deviceId: () => state.panelBrowserDeviceId,
+            })
+          : browser,
+      cloudAgent,
+    },
     run,
     runId,
     workerId,

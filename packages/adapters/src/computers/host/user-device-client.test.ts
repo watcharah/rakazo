@@ -50,7 +50,7 @@ describe("user device client", () => {
       upgrades.push(request);
       if (
         reject401 ||
-        request.url !== USER_DEVICE_CONNECT_PATH ||
+        new URL(request.url ?? "/", "http://device").pathname !== USER_DEVICE_CONNECT_PATH ||
         request.headers.authorization !== `Bearer ${token}`
       ) {
         const why = refusedBecause ? `x-rakazo-device-revoked: ${refusedBecause}\r\n` : "";
@@ -74,6 +74,50 @@ describe("user device client", () => {
     http.closeAllConnections();
     await new Promise<void>((resolve) => http.close(() => resolve()));
     await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+  });
+
+  it("advertises the panel browser and runs a request only after native consent", async () => {
+    const consent = deferred<boolean>();
+    const authorize = vi.fn(() => consent.promise);
+    const browser = vi.fn(async () => ({
+      ok: true,
+      url: "https://example.test",
+      title: "Sample",
+      tree: "",
+      elements: [],
+    }));
+    client = startUserDeviceClient({
+      serverUrl,
+      token,
+      root,
+      onRevoked: revoked,
+      authorize,
+      browser,
+    });
+    const socket = await connection();
+    expect(new URL(upgrades[0]!.url!, serverUrl).searchParams.get("panelBrowser")).toBe("1");
+    const received = frames(socket);
+    socket.send(
+      JSON.stringify({
+        type: "request",
+        id: "browser-request",
+        request: {
+          method: "pageBrowser",
+          botId: "bot-a",
+          spaceId: "space-a",
+          command: { command: "navigate", url: "https://example.test" },
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(authorize).toHaveBeenCalledOnce());
+    expect(browser).not.toHaveBeenCalled();
+    consent.resolve(true);
+    await vi.waitFor(() => expect(received.some((message) => message.frame.done)).toBe(true));
+    expect(browser).toHaveBeenCalledOnce();
+    expect(browser.mock.calls[0]?.slice(0, 2)).toEqual([
+      { spaceId: "space-a", botId: "bot-a" },
+      { command: "navigate", url: "https://example.test" },
+    ]);
   });
 
   function start(authorize: () => Promise<boolean> = async () => true) {

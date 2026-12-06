@@ -180,7 +180,11 @@ export class UserDeviceHub {
         if (!device) return reject(401, "Unauthorized", reason);
         socket.off("error", onError);
         this.wss.handleUpgrade(request, socket, head, (ws) => {
-          void this.attach(device, ws).catch((error) => {
+          void this.attach(
+            device,
+            ws,
+            new URL(request.url ?? "/", "http://device").searchParams.get("panelBrowser") === "1",
+          ).catch((error) => {
             getLogger().error("user device attach failed", error);
             ws.close(1011, "Unavailable");
           });
@@ -193,7 +197,11 @@ export class UserDeviceHub {
   };
 
   /** Registers a connected device socket; a newer socket for the same device replaces the older. */
-  async attach(device: AuthenticatedDevice, socket: UserDeviceSocket): Promise<string> {
+  async attach(
+    device: AuthenticatedDevice,
+    socket: UserDeviceSocket,
+    panelBrowser = false,
+  ): Promise<string> {
     const connectionId = randomUUID();
     const entry: LiveDevice = { device, connectionId, socket, pending: new Map(), alive: true };
     const previous = this.live.get(device.id);
@@ -218,6 +226,7 @@ export class UserDeviceHub {
       connectionId,
       address: this.address,
       now,
+      panelBrowser,
     });
     // A sign-out that revoked this device while it was connecting found no socket to close.
     const current = await readPairedDesktopConnectionSession(this.deps.prisma, device.id);
@@ -390,7 +399,14 @@ export class UserDevices implements UserDeviceGateway {
 
   async connected(userId: string, deviceId?: string): Promise<UserDevice | null> {
     const route = await this.route(userId, deviceId);
-    return route && { deviceId: route.deviceId, name: route.name, platform: route.platform };
+    return (
+      route && {
+        deviceId: route.deviceId,
+        name: route.name,
+        platform: route.platform,
+        ...(route.panelBrowser ? { panelBrowser: true } : {}),
+      }
+    );
   }
 
   /** Revokes the user's devices whose pairing sign-in ended while they were offline. */
@@ -419,6 +435,7 @@ export class UserDevices implements UserDeviceGateway {
           id: true,
           name: true,
           platform: true,
+          panelBrowser: true,
           connections: {
             where: { heartbeatAt: { gt: new Date(Date.now() - STALE_AFTER_MS) } },
             select: { deviceId: true },
@@ -431,6 +448,7 @@ export class UserDevices implements UserDeviceGateway {
       deviceId: device.id,
       name: device.name,
       platform: device.platform,
+      ...(device.panelBrowser ? { panelBrowser: true } : {}),
       connected: device.connections.length > 0,
       bound: device.id === bound?.deviceId,
     }));
@@ -489,7 +507,7 @@ export class UserDevices implements UserDeviceGateway {
         },
         // Pairing order, not connection time, so a reconnect never moves bots to another computer.
         orderBy: [{ device: { createdAt: "asc" } }, { deviceId: "asc" }],
-        include: { device: { select: { name: true, platform: true } } },
+        include: { device: { select: { name: true, platform: true, panelBrowser: true } } },
       }),
     );
     if (!connection) return null;
@@ -499,6 +517,7 @@ export class UserDevices implements UserDeviceGateway {
       address: connection.address,
       name: connection.device.name,
       platform: connection.device.platform,
+      panelBrowser: connection.device.panelBrowser === true,
     };
   }
 }
