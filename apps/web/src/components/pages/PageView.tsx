@@ -11,6 +11,7 @@ import {
   desktopBridge,
   windowChromeKind,
 } from "../../lib/platform/desktop";
+import { Notice } from "../Notice";
 import { DownloadPdfButton } from "./DownloadPdfButton";
 import { PageDrawing, usePageDrawing } from "./PageDrawing";
 
@@ -98,9 +99,9 @@ export function PageView({
           {share}
         </div>
         {titleError ? (
-          <p role="alert" className="px-3 text-label text-destructive print:hidden">
+          <Notice tone="error" className="mx-3 print:hidden">
             {titleError}
-          </p>
+          </Notice>
         ) : null}
         <div className="relative min-h-0 flex-1 print:static print:h-auto">
           {notice ?? (

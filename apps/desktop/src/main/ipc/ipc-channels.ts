@@ -1,4 +1,5 @@
 import type { RakazoDesktop, RakazoSetup } from "@rakazo/contracts";
+import type * as Aside from "@rakazo/contracts/builtins/aside";
 import type { PageAppShell } from "../page-apps/app/page-app-shell.js";
 
 /**
@@ -84,13 +85,13 @@ type Desktop = { [Key in keyof RakazoDesktop]-?: NonNullable<RakazoDesktop[Key]>
  * copies the preloads unbundled. `ipc-channels.test.ts` fails when the three disagree.
  */
 export const ipcChannels = {
-  "desktop.aside.open": appPage<Desktop["aside"]["open"]>(false),
-  "desktop.aside.close": appPage<Desktop["aside"]["close"]>(undefined),
-  "desktop.aside.viewport": appPage<Desktop["aside"]["viewport"]>(undefined),
-  "desktop.aside.navigate": appPage<Desktop["aside"]["navigate"]>(false),
-  "desktop.aside.write": appPage<Desktop["aside"]["write"]>(undefined),
-  "desktop.aside.resize": appPage<Desktop["aside"]["resize"]>(undefined),
-  "desktop.aside.acknowledge": appPage<Desktop["aside"]["acknowledge"]>(undefined),
+  "desktop.aside.open": appPage<Aside.DesktopAside["open"]>(false),
+  "desktop.aside.close": appPage<Aside.DesktopAside["close"]>(undefined),
+  "desktop.aside.viewport": appPage<Aside.DesktopAside["viewport"]>(undefined),
+  "desktop.aside.navigate": appPage<Aside.DesktopAside["navigate"]>(false),
+  "desktop.aside.write": appPage<Aside.DesktopAside["write"]>(undefined),
+  "desktop.aside.resize": appPage<Aside.DesktopAside["resize"]>(undefined),
+  "desktop.aside.acknowledge": appPage<Aside.DesktopAside["acknowledge"]>(undefined),
   "desktop.appIcon.get": appPageLive<Desktop["appIcon"]["get"]>(),
   "desktop.appIcon.set": appPage<Desktop["appIcon"]["set"]>(false),
   "desktop.badge.set": appPage<Desktop["badge"]["set"]>(false),
@@ -113,6 +114,7 @@ export const ipcChannels = {
   "desktop.speech.abort": appPage<Desktop["speech"]["abort"]>(undefined),
   "desktop.speech.start": appPage<Desktop["speech"]["start"]>(false),
   "desktop.speech.stop": appPage<Desktop["speech"]["stop"]>(undefined),
+  "desktop.tray.setRecentBots": appPage<Desktop["tray"]["setRecentBots"]>(undefined),
   "desktop.update.check": appPageLive<Desktop["update"]["check"]>(),
   "desktop.update.download": appPageLive<Desktop["update"]["download"]>(),
   "desktop.update.install": appPageLive<Desktop["update"]["install"]>(),

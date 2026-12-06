@@ -12,9 +12,11 @@ import type {
 import {
   knownPageAbilities,
   PageIconColorSchema,
+  pagePrintUrl,
   pageReviewPath,
   pageShareTokenFromSlug,
   pageShareUrl,
+  pageWebAppUrl,
 } from "@rakazo/contracts";
 import { ClientError, escapeSearchWildcards } from "@rakazo/core";
 import { readPageDocument } from "@rakazo/core/builtins/aside";
@@ -249,6 +251,12 @@ export async function getPage(
           return null;
         })
       : null,
+    ...(input.link
+      ? {
+          printUrl: new URL(pagePrintUrl(row.id, actor.spaceId), deps.webOrigin).href,
+          appUrl: new URL(pageWebAppUrl(row.id, actor.spaceId), deps.webOrigin).href,
+        }
+      : {}),
     ...(readerState ? { readerState } : {}),
     ...(document ? { document } : {}),
   };
@@ -275,10 +283,16 @@ export async function renamePage(
   return renamed;
 }
 
-export async function pinPage(prisma: PrismaClient, actor: Actor, pageId: string, pinned: boolean) {
+export async function pinPage(
+  prisma: PrismaClient,
+  actor: Actor,
+  pageId: string,
+  pinned: boolean,
+  events?: ThreadEvents,
+) {
   const row = await requirePage(prisma, actor, pageId);
   if ((row.pinnedAt !== null) === pinned) return pageSummary(row);
-  return pageSummary(
+  const updated = pageSummary(
     await stillThere(
       prisma.page.update({
         where: { id: pageId },
@@ -287,6 +301,8 @@ export async function pinPage(prisma: PrismaClient, actor: Actor, pageId: string
       }),
     ),
   );
+  if (events) await signalPage(prisma, events, pageId);
+  return updated;
 }
 
 export class PageShareConflictError extends ClientError {

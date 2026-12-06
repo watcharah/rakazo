@@ -33,7 +33,7 @@ import { installSessionPermissions } from "./auth/session-permissions.js";
 import { registerAside } from "./builtins/aside/aside-ipc.js";
 import { appWindowTargets, desktop, permissionTarget } from "./desktop-state.js";
 import { createUserDeviceAccess, deviceName } from "./devices/user-device.js";
-import { createLocaleHandler, errorDetail, startDesktopLocale, t, withDetail } from "./i18n.js";
+import { createLocaleHandler, startDesktopLocale, t, withDetail } from "./i18n.js";
 import type { IpcCaller } from "./ipc/ipc.js";
 import { handleIpc, sentFrom } from "./ipc/ipc.js";
 import { registerPageApps } from "./page-apps/page-apps-ipc.js";
@@ -45,13 +45,14 @@ import {
   managedLocalOpenUrl,
   maySendDesktopStackToken,
   normalizeServerUrl,
+  openFailureDetail,
   probeFailureMessage,
   readProbeJson,
   serverHeadersFor,
 } from "./setup/setup-config.js";
 import {
   clearSetup,
-  readSetup,
+  readSavedSetup,
   readUiLocale,
   savedStartupTarget,
   writeSetup,
@@ -64,7 +65,6 @@ import {
   registerSetupIpc,
   showSetupWindow,
 } from "./setup/setup-window.js";
-import { createBadgeHandler } from "./system/badge.js";
 import { createClipboardHandler } from "./system/clipboard.js";
 import {
   configureDesktopMonitoring,
@@ -75,6 +75,7 @@ import {
   reportDesktopError,
 } from "./system/monitoring.js";
 import { createSystemSpeech } from "./system/system-speech.js";
+import { focusDesktopComposer, registerDesktopTrayQuickAsk } from "./system/tray-quick-ask.js";
 import {
   confirmRemoteComputerAccess,
   createComputerAccessHandler,
@@ -326,13 +327,6 @@ async function probeManagedStack(
     return null;
   }
 }
-/**
- * Failures raised here carry their translated detail; any other is a network error. Their
- * messages stay English for error reports.
- */
-function openFailureDetail(error: unknown): string {
-  return errorDetail(error) ?? probeFailureMessage(error);
-}
 function activateDesktopMonitoring(url: string | undefined, targetSession?: Session) {
   if (monitoringTargetUrl === url && monitoringSession === targetSession) return;
   stopMonitoringSession?.();
@@ -510,7 +504,7 @@ function abandonPendingAppSwitch(
 /** Best-effort restore of setup.json after a failed save that already wrote disk. */
 async function rollbackSetupFile(userDataDir: string, previousSetup: DesktopSetup | null) {
   try {
-    if (previousSetup !== null) await writeSetup(userDataDir, previousSetup);
+    if (previousSetup !== null) await writeSetup(userDataDir, previousSetup, desktop.savedServers);
     else await clearSetup(userDataDir);
   } catch {
     // Disk rollback is best-effort; callers already restored in-memory state when possible.
@@ -548,19 +542,22 @@ async function recoverFromCrashedSave(
   showSetupWindow(message);
   return message;
 }
-function reopenAppWindow() {
+function reopenAppWindow(focusComposer = false, afterOpen?: (win: BrowserWindow) => void) {
+  if (isSetupSaveInProgress()) return;
   if (desktop.currentTargetUrl === null) {
     showSetupWindow(desktop.setupError);
     return;
   }
+  const joining = appOpener.busy();
   void appOpener.open(desktop.currentTargetUrl).then((opened) => {
-    if (!opened) return;
-    commitPendingAppSwitch();
+    if (!opened || desktop.quitting) return;
+    if (!joining) commitPendingAppSwitch();
     deepLinks?.applyPending();
+    if (focusComposer) focusDesktopComposer(desktop.mainWindow);
+    if (desktop.mainWindow) afterOpen?.(desktop.mainWindow);
   });
 }
-// A second launch on Linux/Windows would rerun host-computer setup, overwrite
-// the saved token and restart the local stack under the running instance.
+// A duplicate launch could overwrite host-computer pairing and restart the running app's stack.
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 const deepLinks = hasSingleInstanceLock
   ? registerDeepLinkHandlers(app, {
@@ -691,7 +688,8 @@ app.whenReady().then(async () => {
         ...events,
       }),
   });
-  desktop.currentSetup = await readSetup(userDataDir);
+  ({ setup: desktop.currentSetup, servers: desktop.savedServers } =
+    await readSavedSetup(userDataDir));
   const userStackDir = stackDir(userDataDir);
   const resourceDir = stackResourceDir({
     packaged: app.isPackaged,
@@ -869,10 +867,7 @@ app.whenReady().then(async () => {
     "desktop.locale.set",
     createLocaleHandler((locale) => writeUiLocale(userDataDir, locale), installApplicationMenu),
   );
-  handleIpc(
-    "desktop.badge.set",
-    createBadgeHandler((count) => app.setBadgeCount(count)),
-  );
+  const startTray = registerDesktopTrayQuickAsk(reopenAppWindow);
   if (process.platform === "darwin") {
     // Installed builds ship the helper as an extra resource; `pnpm build` compiles it for development.
     const helper = app.isPackaged
@@ -965,6 +960,7 @@ app.whenReady().then(async () => {
     await openInitialServer(target.url);
   }
   deepLinks?.finishStartup();
+  startTray();
 });
 app.on("window-all-closed", () => {
   // A hidden session probe (defaultSessionHasOriginData) can be the only window

@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ComputerProviderSettings as Settings } from "@rakazo/contracts";
-import { Button, Field, FieldLabel, Input, OptionSelect } from "@rakazo/ui-web";
+import { Button, Field, FieldLabel, Input, OptionSelect, toast } from "@rakazo/ui-web";
 import { Unplug } from "lucide-react";
 import type { FormEvent } from "react";
 import { useEffect, useId, useState } from "react";
@@ -8,7 +8,7 @@ import { useSave, useSpaceQueries } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
 import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
-import { SuccessPop } from "../ai/primitives";
+import { Notice } from "../Notice";
 import { SettingsRow } from "../settings/SettingsRows";
 
 type Draft = { provider: string; values: Record<string, string> };
@@ -54,7 +54,6 @@ export function ComputerProviderSettings({ scope }: { scope: "deployment" | "acc
   const selectId = useId();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [saved, setSaved] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const queries = useSpaceQueries();
   const save = useSave({
@@ -64,13 +63,15 @@ export function ComputerProviderSettings({ scope }: { scope: "deployment" | "acc
     onSaved: (next) => {
       setSettings(next);
       setDraft(draftFrom(next));
-      setSaved(true);
+      toast.success(t`Saved`);
     },
+    failed: t`Could not save computer settings`,
   });
   const signIn = useSave({
     save: (provider: string, client) => client.computerProvider.account.signIn.begin({ provider }),
     // The provider sends the browser back to the callback page, which finishes the connection.
     onSaved: ({ url }) => window.location.assign(url),
+    failed: t`Could not start signing in`,
     closesScreen: true,
   });
   const pending = save.pending || signIn.pending;
@@ -94,21 +95,21 @@ export function ComputerProviderSettings({ scope }: { scope: "deployment" | "acc
 
   if (!draft || !settings) {
     if (!loadError) return null;
-    const alert = (
-      <p role="alert" className="text-body-sm text-destructive">
-        {loadError}
-      </p>
-    );
     // An account's error is a row of its group, so the group shows it like any other row.
     return scope === "account" ? (
-      <SettingsRow label={<Trans>Provider</Trans>} description={alert} />
+      <SettingsRow label={<Trans>Provider</Trans>}>
+        <Notice tone="error" className="mt-2">
+          {loadError}
+        </Notice>
+      </SettingsRow>
     ) : (
-      <div className="mt-3">{alert}</div>
+      <Notice tone="error" className="mt-3">
+        {loadError}
+      </Notice>
     );
   }
 
   const set = (patch: Partial<Draft>) => {
-    setSaved(false);
     setDraft({ ...draft, ...patch });
   };
   const descriptor = settings.providers.find((provider) => provider.id === draft.provider);
@@ -162,20 +163,6 @@ export function ComputerProviderSettings({ scope }: { scope: "deployment" | "acc
           />
         );
       });
-  const errors = (
-    <>
-      {save.error ? (
-        <p role="alert" className="text-body-sm text-destructive">
-          {errorText(save.error, t`Could not save computer settings`)}
-        </p>
-      ) : null}
-      {signIn.error ? (
-        <p role="alert" className="text-body-sm text-destructive">
-          {errorText(signIn.error, t`Could not start signing in`)}
-        </p>
-      ) : null}
-    </>
-  );
   // An account that keeps what it has has nothing to save.
   const showSave =
     scope === "deployment" || draft.provider !== settings.provider || Boolean(fields?.length);
@@ -212,13 +199,7 @@ export function ComputerProviderSettings({ scope }: { scope: "deployment" | "acc
         <Trans>Save</Trans>
       </Button>
     ) : null;
-  const footer =
-    actions || saved ? (
-      <div className="flex items-center gap-3">
-        {actions}
-        {saved ? <SuccessPop label={t`Saved`} /> : null}
-      </div>
-    ) : null;
+  const footer = actions ? <div className="flex items-center gap-3">{actions}</div> : null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.run(draft);
@@ -227,7 +208,7 @@ export function ComputerProviderSettings({ scope }: { scope: "deployment" | "acc
   if (scope === "account") {
     const labelId = `${selectId}-label`;
     const connected = signsIn && signedIn === "active";
-    const detail = fields?.length || save.error || signIn.error || footer;
+    const detail = fields?.length || footer;
     // The parent's group holds this row beside the computer's other settings.
     return (
       <form data-testid="computer-provider-settings" onSubmit={submit}>
@@ -245,7 +226,7 @@ export function ComputerProviderSettings({ scope }: { scope: "deployment" | "acc
           control={
             <OptionSelect
               aria-labelledby={labelId}
-              className="w-56"
+              className="w-56 max-w-full"
               disabled={pending}
               value={draft.provider}
               onValueChange={choose}
@@ -259,7 +240,6 @@ export function ComputerProviderSettings({ scope }: { scope: "deployment" | "acc
               <fieldset className="contents" disabled={pending}>
                 {fields}
               </fieldset>
-              {errors}
               {footer}
             </div>
           ) : null}
@@ -285,7 +265,6 @@ export function ComputerProviderSettings({ scope }: { scope: "deployment" | "acc
         </Field>
         {fields}
       </fieldset>
-      {errors}
       {footer}
     </form>
   );

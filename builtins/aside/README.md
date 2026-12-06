@@ -4,15 +4,15 @@ Pages beside the chat on web and desktop. The desktop bridge adds embedded websi
 
 ## Feature code
 
-| Runtime | Directory |
-| --- | --- |
-| Web and Electron UI | `apps/web/src/builtins/aside/` |
-| Electron main and terminal worker | `apps/desktop/src/main/builtins/aside/` |
-| Native build preparation | `apps/desktop/scripts/builtins/aside.mjs` |
-| API routes and document persistence | `apps/api/src/builtins/aside/` |
-| Contracts | `packages/contracts/src/builtins/aside/` |
-| Document source and reader | `packages/core/src/builtins/aside/` |
-| Bot tool fields | `packages/adapters/src/builtins/aside/` |
+| Runtime                             | Directory                                 |
+| ----------------------------------- | ----------------------------------------- |
+| Web and Electron UI                 | `apps/web/src/builtins/aside/`            |
+| Electron main and terminal worker   | `apps/desktop/src/main/builtins/aside/`   |
+| Native build preparation            | `apps/desktop/scripts/builtins/aside.mjs` |
+| API routes and document persistence | `apps/api/src/builtins/aside/`            |
+| Contracts                           | `packages/contracts/src/builtins/aside/`  |
+| Document source and reader          | `packages/core/src/builtins/aside/`       |
+| Bot tool fields                     | `packages/adapters/src/builtins/aside/`   |
 
 The shared packages expose this module through `@rakazo/contracts/builtins/aside` and `@rakazo/core/builtins/aside`, keeping its exports out of their main barrels.
 
