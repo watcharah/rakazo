@@ -12,9 +12,6 @@ vi.mock("../../lib/query/rpc", () => {
   const rpc = { computer: { openBrowser } };
   return { rpc, rpcForSpace: () => rpc, createSpaceRpc: () => rpc, selectedSpaceId: () => null };
 });
-vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({ t: (parts: TemplateStringsArray) => parts.join("") }),
-}));
 vi.mock("@rakazo/ui-web", () => ({
   toast: { error: toastError },
   Button: ({

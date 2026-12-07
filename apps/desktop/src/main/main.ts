@@ -141,6 +141,7 @@ import {
 } from "./windows/app-window.js";
 import { DEEP_LINK_SCHEME } from "./windows/deep-link.js";
 import { registerDeepLinkHandlers } from "./windows/second-instance.js";
+import { registerServerIpc } from "./windows/server-switch.js";
 import { registerWindowControls } from "./windows/window-controls.js";
 import { isMcpOAuthServerId, mcpOAuthPartition } from "./windows/window-open.js";
 
@@ -881,9 +882,7 @@ app.whenReady().then(async () => {
   handleIpc("desktop.passkeys.rpIds", () => passkeyRpIds);
   registerPageApps(userDataDir);
   handleIpc("desktop.monitoring.enabled", () => reportsErrors);
-  handleIpc("desktop.server.change", () => {
-    showSetupWindow();
-  });
+  registerServerIpc(() => installApplicationMenu());
   registerWindowControls();
   registerAside();
   const updateState = () => desktop.desktopUpdater.state();

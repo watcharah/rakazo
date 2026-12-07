@@ -84,6 +84,7 @@ import {
   PAGE_BROWSER_TOOL_NAMES,
 } from "./run-tool-selection.js";
 import { holdSharedPageSave } from "./run-tools-pages.js";
+import { preparePlaceCall } from "./run-tools-phone-calls.js";
 import { scheduleCreateRefusal, scheduleUpdatePreview } from "./run-tools-tasks.js";
 import { USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
 
@@ -440,10 +441,7 @@ function archivesItself(
   return String(args.confirm_name ?? args.confirmName ?? "").trim() === bot.name;
 }
 
-/**
- * Check bot-management and instruction-proposal preconditions, and canonicalize the
- * requests whose approval card shows resolved names. Updates the request in place.
- */
+/** Check bot-management preconditions and resolve approval-card names in place. */
 export async function prepareToolRequest(
   ctx: RunContext,
   request: ToolRequest,
@@ -620,6 +618,11 @@ export async function prepareToolRequest(
       }
     }
   }
+  if (name === "place_call" && nextApprovedTool !== name) {
+    const prepared = await preparePlaceCall(ctx, args);
+    if ("error" in prepared) return prepared;
+    ({ args, summary: request.fleetSummary } = prepared);
+  }
   if (name === "update_preferences") request.settingsChange = true;
   if (name === "save_page") {
     const refused = await holdSharedPageSave(ctx, request);
@@ -776,6 +779,7 @@ export async function prepareToolRequest(
     name === "update_bot" ||
     name === "schedule_create" ||
     name === "schedule_update" ||
+    name === "place_call" ||
     isFleetApprovalTool(name)
   )
     request.effectRequest = args;

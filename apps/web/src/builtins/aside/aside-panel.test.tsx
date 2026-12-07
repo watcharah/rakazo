@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
-import type { ReactNode } from "react";
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
-vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({ t: String.raw }),
-  Trans: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("./page-reader", () => ({ default: () => <div>Page body</div> }));
 
 import AsidePanel from "./aside-panel";

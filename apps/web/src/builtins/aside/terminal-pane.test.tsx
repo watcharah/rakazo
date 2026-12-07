@@ -1,14 +1,9 @@
 // @vitest-environment jsdom
 import type { DesktopAside } from "@rakazo/contracts/builtins/aside";
-import type { ReactNode } from "react";
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
-vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({ t: String.raw }),
-  Trans: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("@xterm/xterm", () => ({
   Terminal: class {
     textarea = document.createElement("textarea");

@@ -6,7 +6,6 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { usePagesForChat } from "./pages";
 
-vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ t: String.raw }) }));
 vi.mock("../query/query", () => ({
   useSpaceQueries: () => ({ pages: { get: { queryKey: () => ["page"] } } }),
 }));
