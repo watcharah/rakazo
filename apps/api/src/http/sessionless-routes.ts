@@ -26,6 +26,10 @@ export const INBOUND_DELIVERY_ROUTES = {
  */
 export const SESSIONLESS_ROUTES: Readonly<Record<string, string>> = {
   ...INBOUND_DELIVERY_ROUTES,
+  "GET /api/deployment-admin/users":
+    "the admin backend's dedicated deployment token; disabled until configured",
+  "POST /api/deployment-admin/users/:action":
+    "the admin backend's dedicated deployment token; no browser origin accepted",
   "GET /api/auth/capabilities": "public: sign-in options and whether first-account setup is open",
   "POST /api/auth/first-account":
     "the private operator-issued link, consumed when the first account is created",

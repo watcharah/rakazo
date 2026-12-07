@@ -9,8 +9,13 @@ import { ResourceManager } from "@rakazo/core/resource-admin";
 import { describe, expect, it } from "vitest";
 import { adminHandler } from "./app.js";
 import { authFixture, testPassword as password } from "./auth.test-support.js";
+import type { RakazoUsers } from "./users.js";
 
-async function fixture(secure = false, publicDir = "/nonexistent-public-directory") {
+async function fixture(
+  secure = false,
+  publicDir = "/nonexistent-public-directory",
+  users?: Pick<RakazoUsers, "request">,
+) {
   let reads = 0;
   const provider: ResourceProvider = {
     async snapshot() {
@@ -23,7 +28,7 @@ async function fixture(secure = false, publicDir = "/nonexistent-public-director
     async remove() {},
   };
   const { auth } = await authFixture();
-  const handler = adminHandler(new ResourceManager(provider), auth, publicDir, secure);
+  const handler = adminHandler(new ResourceManager(provider), auth, publicDir, secure, users);
   async function request(
     path: string,
     method = "GET",
@@ -58,6 +63,43 @@ async function fixture(secure = false, publicDir = "/nonexistent-public-director
 }
 
 describe("admin HTTP boundary", () => {
+  it("keeps user management behind the separate admin session and same-origin protection", async () => {
+    const calls: unknown[] = [];
+    const { request } = await fixture(false, "/nonexistent-public-directory", {
+      async request(action, query, body) {
+        calls.push({ action, query: query.toString(), body });
+        return { users: [], total: 0 };
+      },
+    });
+    expect(
+      (
+        await request(
+          "/admin/api/users",
+          "GET",
+          undefined,
+          "better-auth.session_token=ordinary-user",
+        )
+      ).status,
+    ).toBe(401);
+    expect((await request("/admin/api/users/create", "POST", {})).status).toBe(401);
+    expect(calls).toHaveLength(0);
+    const login = await request("/admin/api/login", "POST", { password });
+    const cookie = login.headers["set-cookie"]!;
+    expect(
+      (await request("/admin/api/users/create", "POST", {}, cookie, "https://other.example.test"))
+        .status,
+    ).toBe(403);
+    expect(calls).toHaveLength(0);
+    expect(
+      (await request("/admin/api/users?q=fixture&page=2", "GET", undefined, cookie)).status,
+    ).toBe(200);
+    expect(calls).toEqual([{ action: "list", query: "q=fixture&page=2", body: undefined }]);
+    expect(
+      (await request("/admin/api/users/create", "POST", { name: "Fixture" }, cookie)).status,
+    ).toBe(200);
+    expect(calls).toHaveLength(2);
+  });
+
   it("refuses unauthenticated reads and writes before reaching the engine", async () => {
     const { request, reads } = await fixture();
     expect((await request("/admin/api/resources")).status).toBe(401);

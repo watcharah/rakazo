@@ -1,0 +1,16 @@
+services:
+  resource-admin:
+    environment:
+      RAKAZO_API_URL: ${RAKAZO_ADMIN_API_URL:?Set the main Rakazo API origin}
+      RAKAZO_DEPLOYMENT_ADMIN_TOKEN_FILE: /run/secrets/deployment_admin_token
+    secrets: [deployment_admin_token]
+    networks: [resource-admin-users]
+
+secrets:
+  deployment_admin_token:
+    file: ${RAKAZO_ADMIN_TOKEN_PATH:?Set the deployment admin token file}
+
+networks:
+  resource-admin-users:
+    external: true
+    name: ${RAKAZO_ADMIN_USERS_NETWORK:?Set the private users network}

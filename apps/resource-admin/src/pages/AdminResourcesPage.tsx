@@ -58,11 +58,13 @@ import {
   ShieldCheck,
   Sun,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api.js";
 import { AdminPasswordPage } from "./AdminPasswordPage.js";
+import { AdminUsersPage } from "./AdminUsersPage.js";
 
 const gb = (mb: number) => `${(mb / 1024).toLocaleString("th", { maximumFractionDigits: 2 })} GB`;
 type Editor = "new" | ManagedResource | null;
@@ -76,7 +78,7 @@ export function AdminResourcesPage() {
   const [search, setSearch] = useState("");
   const [space, setSpace] = useState("all");
   const [view, setView] = useState(
-    ["#overview", "#password"].includes(window.location.hash)
+    ["#overview", "#password", "#users"].includes(window.location.hash)
       ? window.location.hash.slice(1)
       : "resources",
   );
@@ -151,7 +153,7 @@ export function AdminResourcesPage() {
   useEffect(() => {
     const change = () => {
       const hash = window.location.hash;
-      if (["#overview", "#resources", "#password"].includes(hash)) {
+      if (["#overview", "#resources", "#password", "#users"].includes(hash)) {
         setView(hash.slice(1));
         setMenuOpen(false);
       }
@@ -206,6 +208,7 @@ export function AdminResourcesPage() {
   const nav = [
     { key: "overview", label: t`ภาพรวม`, Icon: LayoutDashboard },
     { key: "resources", label: t`จัดสรร RAM / CPU`, Icon: HardDrive },
+    { key: "users", label: t`จัดการผู้ใช้งาน`, Icon: Users },
     { key: "password", label: t`เปลี่ยนรหัสผ่าน`, Icon: KeyRound },
   ];
 
@@ -351,7 +354,9 @@ export function AdminResourcesPage() {
             </Sheet>
 
             <div className="hidden size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card sm:flex">
-              {view === "password" ? (
+              {view === "users" ? (
+                <Users className="size-5" />
+              ) : view === "password" ? (
                 <KeyRound className="size-5" />
               ) : (
                 <HardDrive className="size-5" />
@@ -359,24 +364,32 @@ export function AdminResourcesPage() {
             </div>
             <div>
               <p className="mb-1 text-label text-muted-foreground">
-                {view === "password" ? t`ศูนย์ผู้ดูแลระบบ / บัญชี` : t`ศูนย์ผู้ดูแลระบบ / ทรัพยากร`}
+                {view === "password" || view === "users"
+                  ? t`ศูนย์ผู้ดูแลระบบ / บัญชี`
+                  : t`ศูนย์ผู้ดูแลระบบ / ทรัพยากร`}
               </p>
               <h1 className="text-heading2 font-semibold">
-                {view === "password"
-                  ? t`เปลี่ยนรหัสผ่าน`
-                  : view === "overview"
-                    ? t`ภาพรวมทรัพยากร`
-                    : t`จัดสรร RAM / CPU เครื่องรายตัว`}
+                {view === "users"
+                  ? t`จัดการผู้ใช้งาน`
+                  : view === "password"
+                    ? t`เปลี่ยนรหัสผ่าน`
+                    : view === "overview"
+                      ? t`ภาพรวมทรัพยากร`
+                      : t`จัดสรร RAM / CPU เครื่องรายตัว`}
               </h1>
             </div>
           </div>
-          <Badge variant="secondary" className="shrink-0">
-            <Box className="size-3.5" />
-            Docker
-          </Badge>
+          {view !== "users" && (
+            <Badge variant="secondary" className="shrink-0">
+              <Box className="size-3.5" />
+              Docker
+            </Badge>
+          )}
         </header>
         <div className="admin-content">
-          {view === "password" ? (
+          {view === "users" ? (
+            <AdminUsersPage onSignedOut={signedOut} />
+          ) : view === "password" ? (
             <AdminPasswordPage onSignedOut={signedOut} />
           ) : (
             <>

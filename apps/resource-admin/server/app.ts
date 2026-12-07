@@ -4,6 +4,7 @@ import { extname, resolve } from "node:path";
 import type { ResourceManager } from "@rakazo/core/resource-admin";
 import { ClientError } from "@rakazo/core/resource-admin";
 import type { AdminAuth } from "./auth.js";
+import type { RakazoUsers } from "./users.js";
 
 const statuses = {
   BAD_REQUEST: 400,
@@ -42,6 +43,7 @@ export function adminHandler(
   auth: AdminAuth,
   publicDir: string,
   secure = false,
+  users?: Pick<RakazoUsers, "request">,
 ) {
   const listeners = new Set<ServerResponse>();
   const cookie = (value: string, age: number, secureCookie: boolean) =>
@@ -110,7 +112,7 @@ export function adminHandler(
             connection: "keep-alive",
             "x-accel-buffering": "no",
           });
-          res.write("retry: 3000\n\nevent: resources\ndata: {}\n\n");
+          res.write("retry: 3000\n\nevent: resources\ndata: {}\n\nevent: users\ndata: {}\n\n");
           listeners.add(res);
           const timeout = setTimeout(() => res.end(), expiry - Date.now());
           res.on("close", () => {
@@ -121,6 +123,24 @@ export function adminHandler(
         }
         if (url.pathname === "/admin/api/resources" && req.method === "GET")
           return send(200, await manager.snapshot());
+        if (url.pathname === "/admin/api/users" && req.method === "GET") {
+          if (!users) throw new ClientError("SERVICE_UNAVAILABLE", "ยังไม่ได้เชื่อมต่อระบบผู้ใช้งาน Rakazo");
+          return send(200, await users.request("list", url.searchParams));
+        }
+        const userAction = /^\/admin\/api\/users\/(create|update|remove)$/.exec(url.pathname);
+        if (userAction && req.method === "POST") {
+          if (!users) throw new ClientError("SERVICE_UNAVAILABLE", "ยังไม่ได้เชื่อมต่อระบบผู้ใช้งาน Rakazo");
+          try {
+            const result = await users.request(
+              userAction[1] as "create" | "update" | "remove",
+              url.searchParams,
+              await jsonBody(req),
+            );
+            return send(200, result);
+          } finally {
+            for (const listener of listeners) listener.write("event: users\ndata: {}\n\n");
+          }
+        }
         const match = /^\/admin\/api\/resources\/(create|resize|start|stop|remove)$/.exec(
           url.pathname,
         );

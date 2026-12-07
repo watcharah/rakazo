@@ -21,12 +21,43 @@ node infra/resource-admin/run.mjs status
 node infra/resource-admin/run.mjs down
 ```
 
+## User management
+
+เมนู **จัดการผู้ใช้งาน** อ่าน/เพิ่ม/แก้ไข/ลบบัญชีที่ใช้เข้าสู่เว็บ Rakazo หลัก
+บัญชีเหล่านี้ไม่มีสิทธิ์เข้าแอดมิน: `/admin` ยังใช้รหัสผ่านและ session แยกต่างหาก
+
+สำหรับ source deployment ที่อยู่ใน Compose project `rakazo` และมี service `api`:
+
+```sh
+node infra/resource-admin/connect-users.mjs
+node infra/resource-admin/run.mjs
+```
+
+คำสั่งแรก bundle API ด้วย pnpm ของ workspace แล้วสร้าง image ต่อจาก image ที่ใช้อยู่
+และอัปเดตเฉพาะ service `api` (ใช้กับ source deployment ที่มี runtime dependencies ตรงกัน)
+โดยคง Compose overlays และ environment เดิมไว้ จากนั้นคำสั่งที่สองอัปเดตแอดมิน
+ไม่ต้องเปลี่ยน schema หรือย้ายข้อมูลผู้ใช้งาน
+
+API หลักเปิดเส้นทางนี้เมื่อกำหนด `RAKAZO_DEPLOYMENT_ADMIN_TOKEN_FILE` เท่านั้น
+ใช้ token สำหรับ server-to-server แยกจากรหัสผ่านแอดมิน เก็บใน `.local/users-token`
+และ mount เป็น Compose secret ให้ API และแอดมินผ่าน network ภายในแยกชุด
+ตัว browser ไม่ได้รับ token และบัญชีผู้ใช้ปกติเรียก API นี้ไม่ได้
+เมื่อติดตั้ง API จาก source ตามปกติ สามารถใช้ `compose.api-users.yml` โดยกำหนด
+`RAKAZO_ADMIN_API_IMAGE` และ `RAKAZO_ADMIN_TOKEN_PATH` แทนการ build image ต่อได้
+
+- บัญชีใหม่มีพื้นที่ส่วนตัวและใช้วิธี hash รหัสผ่านเดียวกับระบบหลัก
+- เปลี่ยนอีเมลหรือรหัสผ่านจะยกเลิก session เดิม; เปลี่ยนชื่ออย่างเดียวไม่กระทบ session
+- บัญชีที่จัดการจาก directory ต้องแก้ไขที่ต้นทาง
+- ลบต้องพิมพ์อีเมลยืนยัน ใช้ขั้นตอนลบบัญชีเดิม รวมถึงข้อมูลส่วนตัวและ session
+  หากยังเป็นเจ้าขององค์กรที่มีสมาชิกอื่น ระบบจะปฏิเสธจนจัดการสมาชิกก่อน
+- การลบถาวรไม่ได้ห้ามสมัครใหม่ หากการลงทะเบียนของเว็บหลักยังเปิดอยู่
+
 ## Isolation
 
 - อยู่ใน Compose project `rakazo` เดียวกับแอปหลัก ใช้ชื่อบริการ `resource-admin` และ `resource-engine`
 - ใช้ network เฉพาะของแอดมิน และคง volume `rakazo-admin-codex_engine-data` เดิมไว้เพื่อรักษาข้อมูล
 - ใช้ Docker-in-Docker engine ของตัวเอง ไม่มีการ mount Docker socket ของ host
-- ไม่อ่าน `.env` ของแอปหลัก ไม่ใช้ฐานข้อมูลหรือ volume เดิม และไม่เปลี่ยน branch หรือ remote
+- ตัวแอดมินไม่อ่าน `.env` หรือเชื่อมฐานข้อมูลหลักโดยตรง และไม่เปลี่ยน branch หรือ remote
 - หน้าเว็บเปิดบน loopback port 5184 เท่านั้น Engine API ไม่ publish port ออกสู่ host
 - Engine ใช้ `privileged` ตามข้อกำหนดของ Docker-in-Docker จึงเหมาะกับการพัฒนาในเครื่องที่เชื่อถือได้
   การแยกนี้ไม่ใช่ขอบเขตความปลอดภัยสำหรับโค้ดที่ไม่น่าเชื่อถือ

@@ -16,15 +16,11 @@ import {
 } from "@rakazo/adapters";
 import {
   assertNoOwnedOrganizationWithMembers,
-  clearAccountIdentity,
   createThreadEvents,
-  fullMembershipOrganizationIds,
   ownedBillingAccounts,
   personalOrganizationIds,
-  recordAuditEvent,
-  recordSecurityEvent,
 } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+import { deleteOperatorAccount } from "../../account/operator-account-deletion.js";
 import { accountDeletionHooks } from "../../auth/session-hooks.js";
 import { revokeUserDevices } from "../../auth/user-devices.js";
 import { createBillingService } from "../../billing/billing.js";
@@ -130,51 +126,22 @@ async function deleteAccount(
         secrets,
       },
     });
-    const organizationIds = await fullMembershipOrganizationIds(prisma, userId);
-    await recordSecurityEvent({
-      type: "auth.account.delete_requested",
-      userId,
-      metadata: { by: "operator" },
-    });
-    await hooks.beforeDeleteUser(userId);
-    await bestEffort(
-      "account deletion device revocation",
-      revokeUserDevices(
-        {
-          prisma,
-          devices: new UserDevices({
+    await deleteOperatorAccount(
+      prisma,
+      hooks,
+      (id) =>
+        revokeUserDevices(
+          {
             prisma,
-            forwardSecret: userDeviceForwardSecret(env.encryptionKey),
-          }),
-        },
-        userId,
-      ),
-    );
-    // The user row cascades to authentication accounts and sessions in the same transaction.
-    const deleted = await prisma.$transaction(async (tx) => {
-      await clearAccountIdentity(tx, userId);
-      return tx.user.deleteMany({ where: { id: userId } });
-    });
-    if (deleted.count) {
-      await recordSecurityEvent({
-        type: "auth.account.deleted",
-        userId,
-        metadata: { by: "operator" },
-      });
-      // The user row took the memberships with it, so address the completion to their
-      // organizations explicitly. Guests' account activity stays out of their hosts' logs.
-      await Promise.all(
-        organizationIds.map((organizationId) =>
-          recordAuditEvent({
-            action: "auth.account.deleted",
-            actor: { type: "system", label: "operator" },
-            organizationId,
-            target: { type: "user", id: userId },
-          }),
+            devices: new UserDevices({
+              prisma,
+              forwardSecret: userDeviceForwardSecret(env.encryptionKey),
+            }),
+          },
+          id,
         ),
-      );
-      await hooks.afterDeleteUser(userId);
-    }
+      userId,
+    );
   } finally {
     await starter.stop();
     await jobs.close();

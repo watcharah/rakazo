@@ -1,0 +1,16 @@
+services:
+  api:
+    image: ${RAKAZO_ADMIN_API_IMAGE:?Set the API image with user management support}
+    environment:
+      RAKAZO_DEPLOYMENT_ADMIN_TOKEN_FILE: /run/secrets/deployment_admin_token
+    secrets: [deployment_admin_token]
+    networks:
+      resource-admin-users:
+
+secrets:
+  deployment_admin_token:
+    file: ${RAKAZO_ADMIN_TOKEN_PATH:?Set the deployment admin token file}
+
+networks:
+  resource-admin-users:
+    internal: true

@@ -1,0 +1,4 @@
+# The bundle uses this source deployment's existing runtime dependencies.
+ARG BASE_IMAGE=rakazo/app:source
+FROM ${BASE_IMAGE}
+COPY --from=api_bundle --chown=node:node . /app/apps/api/dist

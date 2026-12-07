@@ -17,7 +17,13 @@ msgstr "{0} เครื่อง"
 msgid "{0} เครื่องในพื้นที่นี้"
 msgstr "{0} เครื่องในพื้นที่นี้"
 
+#. placeholder {0}: data.total
+#: src/pages/AdminUsersPage.tsx
+msgid "{0} ผู้ใช้งาน"
+msgstr "{0} ผู้ใช้งาน"
+
 #: src/pages/AdminPasswordPage.tsx
+#: src/pages/AdminUsersPage.tsx
 msgid "16–256 ตัวอักษร"
 msgstr "16–256 ตัวอักษร"
 
@@ -49,9 +55,17 @@ msgstr "RAM สำเร็จรูป"
 msgid "กรุณาเข้าสู่ระบบอีกครั้ง"
 msgstr "กรุณาเข้าสู่ระบบอีกครั้ง"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "ก่อนหน้า"
+msgstr "ก่อนหน้า"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "การจัดสรรตามแผนก"
 msgstr "การจัดสรรตามแผนก"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "การยืนยันอีเมล"
+msgstr "การยืนยันอีเมล"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "การอัปเดต"
@@ -63,15 +77,25 @@ msgstr "กำลังเข้าสู่ระบบ…"
 
 #: src/pages/AdminPasswordPage.tsx
 #: src/pages/AdminResourcesPage.tsx
+#: src/pages/AdminUsersPage.tsx
 msgid "กำลังบันทึก…"
 msgstr "กำลังบันทึก…"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "กำลังลบ…"
+msgstr "กำลังลบ…"
 
 #: src/main.tsx
 #: src/pages/AdminResourcesPage.tsx
 msgid "กำลังโหลด"
 msgstr "กำลังโหลด"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "กำลังโหลดผู้ใช้งาน…"
+msgstr "กำลังโหลดผู้ใช้งาน…"
+
 #: src/pages/AdminResourcesPage.tsx
+#: src/pages/AdminUsersPage.tsx
 msgid "แก้ไข"
 msgstr "แก้ไข"
 
@@ -84,6 +108,10 @@ msgstr "แก้ไข {0}"
 #: src/pages/AdminResourcesPage.tsx
 msgid "แก้ไขทรัพยากร: {0}"
 msgstr "แก้ไขทรัพยากร: {0}"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "แก้ไขผู้ใช้งาน"
+msgstr "แก้ไขผู้ใช้งาน"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ข้อมูลเดิมอาจไม่เป็นปัจจุบัน"
@@ -117,6 +145,14 @@ msgstr "เข้าสู่ระบบไม่สำเร็จ"
 msgid "ค้นหาเครื่องหรือแผนก"
 msgstr "ค้นหาเครื่องหรือแผนก"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "ค้นหาชื่อหรืออีเมล"
+msgstr "ค้นหาชื่อหรืออีเมล"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ค้นหาผู้ใช้งาน"
+msgstr "ค้นหาผู้ใช้งาน"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "คอนเทนเนอร์"
 msgstr "คอนเทนเนอร์"
@@ -142,6 +178,10 @@ msgid "จัดการ"
 msgstr "จัดการ"
 
 #: src/pages/AdminResourcesPage.tsx
+msgid "จัดการผู้ใช้งาน"
+msgstr "จัดการผู้ใช้งาน"
+
+#: src/pages/AdminResourcesPage.tsx
 msgid "จัดสรร RAM / CPU"
 msgstr "จัดสรร RAM / CPU"
 
@@ -153,6 +193,10 @@ msgstr "จัดสรร RAM / CPU เครื่องรายตัว"
 msgid "ชื่อเครื่อง"
 msgstr "ชื่อเครื่อง"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "ชื่อผู้ใช้งาน"
+msgstr "ชื่อผู้ใช้งาน"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "เชื่อมต่อไม่สำเร็จ"
 msgstr "เชื่อมต่อไม่สำเร็จ"
@@ -161,9 +205,21 @@ msgstr "เชื่อมต่อไม่สำเร็จ"
 msgid "เชื่อมต่อแล้ว"
 msgstr "เชื่อมต่อแล้ว"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "ใช้งานอยู่"
+msgstr "ใช้งานอยู่"
+
 #: src/main.tsx
 msgid "ซ่อนรหัสผ่าน"
 msgstr "ซ่อนรหัสผ่าน"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ตั้งค่าแล้ว"
+msgstr "ตั้งค่าแล้ว"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ถัดไป"
+msgstr "ถัดไป"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ทำงานอยู่"
@@ -173,13 +229,30 @@ msgstr "ทำงานอยู่"
 msgid "ทำรายการไม่สำเร็จ"
 msgstr "ทำรายการไม่สำเร็จ"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง"
+msgstr "ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "ทุกแผนก"
 msgstr "ทุกแผนก"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "บัญชีนี้จัดการผ่านผู้ให้บริการยืนยันตัวตน"
+msgstr "บัญชีนี้จัดการผ่านผู้ให้บริการยืนยันตัวตน"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "บัญชีและข้อมูลส่วนตัวของผู้ใช้นี้จะถูกลบถาวร และจะเข้าสู่ระบบไม่ได้อีก"
+msgstr "บัญชีและข้อมูลส่วนตัวของผู้ใช้นี้จะถูกลบถาวร และจะเข้าสู่ระบบไม่ได้อีก"
+
 #: src/pages/AdminResourcesPage.tsx
+#: src/pages/AdminUsersPage.tsx
 msgid "บันทึก"
 msgstr "บันทึก"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "บันทึกผู้ใช้งานแล้ว"
+msgstr "บันทึกผู้ใช้งานแล้ว"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "บันทึกแล้ว"
@@ -192,6 +265,10 @@ msgstr "ปรับทรัพยากรได้ขณะเครื่อ
 #: src/main.tsx
 msgid "ปิด"
 msgstr "ปิด"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ปิดใช้งาน"
+msgstr "ปิดใช้งาน"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ปิดเมนู"
@@ -231,9 +308,18 @@ msgstr "เปิด {0}"
 msgid "เปิดเมนู"
 msgstr "เปิดเมนู"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "ผู้ใช้งาน Rakazo"
+msgstr "ผู้ใช้งาน Rakazo"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "แผนก"
 msgstr "แผนก"
+
+#. placeholder {0}: existing?.email ?? ""
+#: src/pages/AdminUsersPage.tsx
+msgid "พิมพ์ {0} เพื่อยืนยัน"
+msgstr "พิมพ์ {0} เพื่อยืนยัน"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "พิมพ์เพื่อค้นหา…"
@@ -255,6 +341,14 @@ msgstr "เพิ่มเครื่อง"
 msgid "เพิ่มเครื่องในหน้าจัดสรร RAM / CPU"
 msgstr "เพิ่มเครื่องในหน้าจัดสรร RAM / CPU"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "เพิ่มบัญชีสำหรับเข้าสู่ระบบ Rakazo"
+msgstr "เพิ่มบัญชีสำหรับเข้าสู่ระบบ Rakazo"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "เพิ่มผู้ใช้งาน"
+msgstr "เพิ่มผู้ใช้งาน"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "ภาพรวม"
 msgstr "ภาพรวม"
@@ -267,25 +361,54 @@ msgstr "ภาพรวมทรัพยากร"
 msgid "เมนูผู้ดูแลระบบ"
 msgstr "เมนูผู้ดูแลระบบ"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "เมื่อเปลี่ยนอีเมลหรือรหัสผ่าน ผู้ใช้จะต้องเข้าสู่ระบบอีกครั้ง"
+msgstr "เมื่อเปลี่ยนอีเมลหรือรหัสผ่าน ผู้ใช้จะต้องเข้าสู่ระบบอีกครั้ง"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "ไม่พบเครื่องที่ค้นหา"
 msgstr "ไม่พบเครื่องที่ค้นหา"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ไม่พบผู้ใช้งานที่ค้นหา"
+msgstr "ไม่พบผู้ใช้งานที่ค้นหา"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ไม่พร้อมใช้งาน"
 msgstr "ไม่พร้อมใช้งาน"
 
 #: src/pages/AdminResourcesPage.tsx
+#: src/pages/AdminUsersPage.tsx
 msgid "ยกเลิก"
 msgstr "ยกเลิก"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ยังไม่ได้ตั้งค่า"
+msgstr "ยังไม่ได้ตั้งค่า"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ยังไม่มีทรัพยากร"
 msgstr "ยังไม่มีทรัพยากร"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "ยังไม่มีผู้ใช้งาน"
+msgstr "ยังไม่มีผู้ใช้งาน"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ยังไม่ยืนยัน"
+msgstr "ยังไม่ยืนยัน"
+
 #: src/pages/AdminPasswordPage.tsx
 msgid "ยืนยันรหัสผ่านใหม่"
 msgstr "ยืนยันรหัสผ่านใหม่"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ยืนยันแล้ว"
+msgstr "ยืนยันแล้ว"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "รหัสผ่าน"
+msgstr "รหัสผ่าน"
 
 #: src/pages/AdminPasswordPage.tsx
 msgid "รหัสผ่านเดิม"
@@ -298,6 +421,10 @@ msgstr "รหัสผ่านผู้ดูแล"
 #: src/pages/AdminPasswordPage.tsx
 msgid "รหัสผ่านใหม่"
 msgstr "รหัสผ่านใหม่"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "รหัสผ่านใหม่ (ถ้าต้องการเปลี่ยน)"
+msgstr "รหัสผ่านใหม่ (ถ้าต้องการเปลี่ยน)"
 
 #: src/pages/AdminPasswordPage.tsx
 msgid "รหัสผ่านใหม่ไม่ตรงกัน"
@@ -323,9 +450,37 @@ msgstr "ลบเครื่อง"
 msgid "ลบเครื่อง {name}?"
 msgstr "ลบเครื่อง {name}?"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "ลบผู้ใช้งาน"
+msgstr "ลบผู้ใช้งาน"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ลบผู้ใช้งานถาวร"
+msgstr "ลบผู้ใช้งานถาวร"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ลบผู้ใช้งานนี้?"
+msgstr "ลบผู้ใช้งานนี้?"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ลบผู้ใช้งานแล้ว"
+msgstr "ลบผู้ใช้งานแล้ว"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ลองค้นหาด้วยชื่อหรืออีเมลอื่น"
+msgstr "ลองค้นหาด้วยชื่อหรืออีเมลอื่น"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "ลองเปลี่ยนคำค้นหาหรือแผนก"
 msgstr "ลองเปลี่ยนคำค้นหาหรือแผนก"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "ลองอีกครั้ง"
+msgstr "ลองอีกครั้ง"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "วันที่สร้าง"
+msgstr "วันที่สร้าง"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ศูนย์จัดการทรัพยากร"
@@ -348,6 +503,7 @@ msgid "ศูนย์ผู้ดูแลระบบ / บัญชี"
 msgstr "ศูนย์ผู้ดูแลระบบ / บัญชี"
 
 #: src/pages/AdminResourcesPage.tsx
+#: src/pages/AdminUsersPage.tsx
 msgid "สถานะ"
 msgstr "สถานะ"
 
@@ -364,6 +520,11 @@ msgstr "แสดง {0} จาก {1} เครื่อง"
 #: src/main.tsx
 msgid "แสดงรหัสผ่าน"
 msgstr "แสดงรหัสผ่าน"
+
+#. placeholder {0}: Math.ceil(data.total / data.pageSize)
+#: src/pages/AdminUsersPage.tsx
+msgid "หน้า {page} จาก {0}"
+msgstr "หน้า {page} จาก {0}"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "หยุด"
@@ -391,6 +552,10 @@ msgstr "หลังเปลี่ยนรหัสผ่าน ทุกอ�
 msgid "เหลือ {0}"
 msgstr "เหลือ {0}"
 
+#: src/pages/AdminUsersPage.tsx
+msgid "โหลดผู้ใช้งานไม่สำเร็จ"
+msgstr "โหลดผู้ใช้งานไม่สำเร็จ"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "ออกจากระบบ"
 msgstr "ออกจากระบบ"
@@ -402,3 +567,7 @@ msgstr "ออกจากระบบไม่สำเร็จ กรุณ�
 #: src/pages/AdminResourcesPage.tsx
 msgid "อัตโนมัติ"
 msgstr "อัตโนมัติ"
+
+#: src/pages/AdminUsersPage.tsx
+msgid "อีเมลสำหรับเข้าสู่ระบบ"
+msgstr "อีเมลสำหรับเข้าสู่ระบบ"

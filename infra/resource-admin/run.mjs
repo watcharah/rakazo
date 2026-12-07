@@ -6,6 +6,12 @@ import { fileURLToPath } from "node:url";
 const directory = fileURLToPath(new URL("./", import.meta.url));
 const passwordPath = fileURLToPath(new URL("./.local/admin-password", import.meta.url));
 let httpsNetwork;
+let users;
+try {
+  users = JSON.parse(await readFile(new URL("./.local/users.json", import.meta.url), "utf8"));
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
 try {
   httpsNetwork = JSON.parse(
     await readFile(new URL("./.local/https.json", import.meta.url), "utf8"),
@@ -45,6 +51,13 @@ const env = {
   COMPOSE_REMOVE_ORPHANS: "false",
   COMPOSE_IGNORE_ORPHANS: "true",
   ...(httpsNetwork ? { RESOURCE_ADMIN_INGRESS_NETWORK: httpsNetwork } : {}),
+  ...(users
+    ? {
+        RAKAZO_ADMIN_API_URL: users.apiUrl,
+        RAKAZO_ADMIN_USERS_NETWORK: users.network,
+        RAKAZO_ADMIN_TOKEN_PATH: fileURLToPath(new URL("./.local/users-token", import.meta.url)),
+      }
+    : {}),
 };
 
 if (command === "up") {
@@ -68,6 +81,7 @@ for (const args of options[command]) {
       "-f",
       `${directory}compose.yml`,
       ...(httpsNetwork ? ["-f", `${directory}compose.https.yml`] : []),
+      ...(users ? ["-f", `${directory}compose.users.yml`] : []),
       ...args,
     ],
     {

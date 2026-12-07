@@ -4,6 +4,7 @@ import { DockerResources } from "@rakazo/adapters/docker-resources";
 import { ResourceManager } from "@rakazo/core/resource-admin";
 import { adminHandler } from "./app.js";
 import { AdminAuth } from "./auth.js";
+import { RakazoUsers } from "./users.js";
 
 const passwordFile = process.env.ADMIN_PASSWORD_FILE;
 if (!passwordFile) throw new Error("ADMIN_PASSWORD_FILE is required");
@@ -24,6 +25,7 @@ const handler = adminHandler(
   auth,
   fileURLToPath(new URL("./public", import.meta.url)),
   process.env.ADMIN_SECURE_COOKIE === "true",
+  await RakazoUsers.configured(),
 );
 const server = createServer(handler);
 server.requestTimeout = 130_000;

@@ -75,6 +75,8 @@ export interface AppEnv extends MessagingEnvironmentValues {
   social?: SocialAuthConfig;
   /** Bearer token the identity provider presents to provision accounts over SCIM. */
   scimBearerToken?: string;
+  /** Server-to-server user management; unset unless the operator enables the admin console. */
+  deploymentAdminToken?: string;
   nodeEnv: string;
   desktopStackToken?: string;
   databaseUrl: string;
@@ -323,6 +325,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   const scimBearerToken = optional(source.SCIM_BEARER_TOKEN);
   if (scimBearerToken && (scimBearerToken.length < 32 || /\s/.test(scimBearerToken)))
     throw new Error("SCIM_BEARER_TOKEN must be at least 32 characters with no spaces");
+  const deploymentAdminTokenFile = optional(source.RAKAZO_DEPLOYMENT_ADMIN_TOKEN_FILE);
+  const deploymentAdminToken = deploymentAdminTokenFile
+    ? readFileSync(deploymentAdminTokenFile, "utf8").trim()
+    : undefined;
+  if (deploymentAdminToken && !/^[a-f0-9]{64}$/.test(deploymentAdminToken))
+    throw new Error("The deployment admin token must contain 64 hexadecimal characters");
   const authSecret = resolveAuthSecret(source);
   const webOrigin = webOriginFromEnv(source);
   const sandboxProvider = resolveSandboxProvider(source);
@@ -335,6 +343,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     oidc,
     social,
     scimBearerToken,
+    deploymentAdminToken,
     nodeEnv: source.NODE_ENV ?? "",
     databaseUrl: required(source, "DATABASE_URL"),
     realtimeDatabaseUrl: source.REALTIME_DATABASE_URL ?? required(source, "DATABASE_URL"),
