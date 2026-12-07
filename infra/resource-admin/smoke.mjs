@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const origin = new URL(process.argv[2] ?? "http://127.0.0.1:5184").origin;
 const password = (
-  await readFile(new URL("./.local/admin-password", import.meta.url), "utf8")
+  await readFile(process.argv[3] ?? new URL("./.local/admin-password", import.meta.url), "utf8")
 ).trim();
 let cookie = "";
 async function request(path, body, expected = 200) {

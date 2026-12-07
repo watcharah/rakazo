@@ -17,6 +17,10 @@ msgstr "{0} เครื่อง"
 msgid "{0} เครื่องในพื้นที่นี้"
 msgstr "{0} เครื่องในพื้นที่นี้"
 
+#: src/pages/AdminPasswordPage.tsx
+msgid "16–256 ตัวอักษร"
+msgstr "16–256 ตัวอักษร"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "CPU ที่จัดสรรแล้ว"
 msgstr "CPU ที่จัดสรรแล้ว"
@@ -41,6 +45,10 @@ msgstr "RAM ที่จัดสรรแล้ว"
 msgid "RAM สำเร็จรูป"
 msgstr "RAM สำเร็จรูป"
 
+#: src/pages/AdminPasswordPage.tsx
+msgid "กรุณาเข้าสู่ระบบอีกครั้ง"
+msgstr "กรุณาเข้าสู่ระบบอีกครั้ง"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "การจัดสรรตามแผนก"
 msgstr "การจัดสรรตามแผนก"
@@ -53,6 +61,7 @@ msgstr "การอัปเดต"
 msgid "กำลังเข้าสู่ระบบ…"
 msgstr "กำลังเข้าสู่ระบบ…"
 
+#: src/pages/AdminPasswordPage.tsx
 #: src/pages/AdminResourcesPage.tsx
 msgid "กำลังบันทึก…"
 msgstr "กำลังบันทึก…"
@@ -192,6 +201,19 @@ msgstr "เปลี่ยนเป็นธีมมืด"
 msgid "เปลี่ยนเป็นธีมสว่าง"
 msgstr "เปลี่ยนเป็นธีมสว่าง"
 
+#: src/pages/AdminPasswordPage.tsx
+#: src/pages/AdminResourcesPage.tsx
+msgid "เปลี่ยนรหัสผ่าน"
+msgstr "เปลี่ยนรหัสผ่าน"
+
+#: src/pages/AdminPasswordPage.tsx
+msgid "เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง"
+msgstr "เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง"
+
+#: src/pages/AdminPasswordPage.tsx
+msgid "เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบอีกครั้ง"
+msgstr "เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบอีกครั้ง"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "เปิด"
 msgstr "เปิด"
@@ -249,9 +271,25 @@ msgstr "ยกเลิก"
 msgid "ยังไม่มีทรัพยากร"
 msgstr "ยังไม่มีทรัพยากร"
 
+#: src/pages/AdminPasswordPage.tsx
+msgid "ยืนยันรหัสผ่านใหม่"
+msgstr "ยืนยันรหัสผ่านใหม่"
+
+#: src/pages/AdminPasswordPage.tsx
+msgid "รหัสผ่านเดิม"
+msgstr "รหัสผ่านเดิม"
+
 #: src/pages/AdminResourcesPage.tsx
 msgid "รหัสผ่านผู้ดูแล"
 msgstr "รหัสผ่านผู้ดูแล"
+
+#: src/pages/AdminPasswordPage.tsx
+msgid "รหัสผ่านใหม่"
+msgstr "รหัสผ่านใหม่"
+
+#: src/pages/AdminPasswordPage.tsx
+msgid "รหัสผ่านใหม่ไม่ตรงกัน"
+msgstr "รหัสผ่านใหม่ไม่ตรงกัน"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ระบบแอดมินแยกชุด"
@@ -294,6 +332,10 @@ msgid "ศูนย์ผู้ดูแลระบบ / ทรัพยาก�
 msgstr "ศูนย์ผู้ดูแลระบบ / ทรัพยากร"
 
 #: src/pages/AdminResourcesPage.tsx
+msgid "ศูนย์ผู้ดูแลระบบ / บัญชี"
+msgstr "ศูนย์ผู้ดูแลระบบ / บัญชี"
+
+#: src/pages/AdminResourcesPage.tsx
 msgid "สถานะ"
 msgstr "สถานะ"
 
@@ -327,6 +369,10 @@ msgstr "หยุดเครื่องก่อนลบ"
 #: src/pages/AdminResourcesPage.tsx
 msgid "หยุดอยู่"
 msgstr "หยุดอยู่"
+
+#: src/pages/AdminPasswordPage.tsx
+msgid "หลังเปลี่ยนรหัสผ่าน ทุกอุปกรณ์จะต้องเข้าสู่ระบบอีกครั้ง"
+msgstr "หลังเปลี่ยนรหัสผ่าน ทุกอุปกรณ์จะต้องเข้าสู่ระบบอีกครั้ง"
 
 #. placeholder {0}: gb(snapshot.capacity.memoryMb - allocated.memoryMb)
 #: src/pages/AdminResourcesPage.tsx

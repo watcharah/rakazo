@@ -10,8 +10,11 @@ node infra/resource-admin/run.mjs
 
 เปิด <http://localhost:5184/admin> แล้วใช้รหัสผ่านจากไฟล์
 `infra/resource-admin/.local/admin-password` ซึ่งสร้างแบบสุ่มครั้งแรกและถูก Git ignore
-รหัสผ่านต้องมีอย่างน้อย 16 ตัวอักษร เปลี่ยนได้โดยแก้ไฟล์นี้แล้ว restart service `resource-admin`
-ห้ามนำไฟล์รหัสผ่านเข้า Git
+ไฟล์นี้ใช้ตั้งรหัสผ่านครั้งแรกเท่านั้น หลังเริ่มใช้งานให้เข้าเมนู **เปลี่ยนรหัสผ่าน**
+ในหน้าแอดมิน แล้วใส่รหัสผ่านเดิม รหัสผ่านใหม่ และยืนยันรหัสผ่านใหม่ (16–256 ตัวอักษร)
+เมื่อบันทึกสำเร็จ ทุกอุปกรณ์จะต้องเข้าสู่ระบบอีกครั้งด้วยรหัสใหม่
+ระบบเก็บเฉพาะ salted scrypt hash ใน volume `resource-admin-auth` และคงค่าไว้หลังรีสตาร์ต
+รหัสใหม่จะไม่ถูกเขียนลงไฟล์ bootstrap ห้ามนำไฟล์รหัสผ่านหรือ hash เข้า Git
 
 ```sh
 node infra/resource-admin/run.mjs status
@@ -31,6 +34,7 @@ node infra/resource-admin/run.mjs down
   เผื่อ RAM ให้ daemon และปรับทั้งสองส่วนใน Compose เมื่อเปลี่ยนงบ
 - จองงบให้เครื่องที่หยุดอยู่ด้วย เพื่อเปิดใหม่ได้โดยไม่จองเกินทั้งหมด
 - รายการและค่าทรัพยากรเก็บใน Docker engine volume และคงอยู่หลัง `down` / `up`
+- รหัสผ่านที่เปลี่ยนผ่านหน้าเว็บเก็บใน auth volume ของแอดมิน แยกจากข้อมูลเครื่องและบัญชีแอปหลัก
 - เครื่องใหม่เริ่มในสถานะหยุด ใช้ Alpine แบบอ่านอย่างเดียว ไม่มี network, host mount หรือสิทธิ์ root
   เป็นคอนเทนเนอร์สำหรับจัดสรรทรัพยากร ไม่ใช่ VM หรือเดสก์ท็อป Rakazo
 
@@ -72,7 +76,7 @@ node infra/resource-admin/smoke.mjs https://app.example.com
 ```sh
 pnpm --filter @rakazo/resource-admin check
 pnpm --filter @rakazo/resource-admin build
-ADMIN_PASSWORD_FILE="$PWD/infra/resource-admin/.local/admin-password" pnpm --filter @rakazo/resource-admin dev:server
+ADMIN_PASSWORD_FILE="$PWD/infra/resource-admin/.local/admin-password" ADMIN_AUTH_FILE="$PWD/infra/resource-admin/.local/admin-auth.json" pnpm --filter @rakazo/resource-admin dev:server
 pnpm --filter @rakazo/resource-admin dev
 ```
 
@@ -83,6 +87,7 @@ node infra/resource-admin/smoke.mjs
 ```
 
 สคริปต์สร้างเครื่องชั่วคราวของตัวเองและล้างหลังทดสอบ โดยไม่เปลี่ยนเครื่องเดิม
+หากเปลี่ยนรหัสผ่านแล้ว ให้ระบุไฟล์รหัสผ่านปัจจุบันที่อยู่นอก Git เป็นอาร์กิวเมนต์ถัดจาก URL ของสคริปต์
 
 Dev server ใช้ port 5184 และ proxy API ไป 3184 จึงต้องหยุด Compose admin ก่อน
 ถ้ารัน API นอก Compose ต้องกำหนด `RESOURCE_ENGINE_URL` ไปยัง engine ทดสอบของตัวเอง

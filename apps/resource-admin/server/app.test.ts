@@ -8,10 +8,9 @@ import type { ResourceProvider } from "@rakazo/core/resource-admin";
 import { ResourceManager } from "@rakazo/core/resource-admin";
 import { describe, expect, it } from "vitest";
 import { adminHandler } from "./app.js";
-import { AdminAuth } from "./auth.js";
+import { authFixture, testPassword as password } from "./auth.test-support.js";
 
-const password = "example-password-for-offline-tests";
-function fixture(secure = false, publicDir = "/nonexistent-public-directory") {
+async function fixture(secure = false, publicDir = "/nonexistent-public-directory") {
   let reads = 0;
   const provider: ResourceProvider = {
     async snapshot() {
@@ -23,7 +22,7 @@ function fixture(secure = false, publicDir = "/nonexistent-public-directory") {
     async setRunning() {},
     async remove() {},
   };
-  const auth = new AdminAuth(password);
+  const { auth } = await authFixture();
   const handler = adminHandler(new ResourceManager(provider), auth, publicDir, secure);
   async function request(
     path: string,
@@ -60,14 +59,15 @@ function fixture(secure = false, publicDir = "/nonexistent-public-directory") {
 
 describe("admin HTTP boundary", () => {
   it("refuses unauthenticated reads and writes before reaching the engine", async () => {
-    const { request, reads } = fixture();
+    const { request, reads } = await fixture();
     expect((await request("/admin/api/resources")).status).toBe(401);
     expect((await request("/admin/api/resources/create", "POST", {})).status).toBe(401);
+    expect((await request("/admin/api/password", "POST", {})).status).toBe(401);
     expect(reads()).toBe(0);
   });
 
   it("requires the same origin for login and mutations", async () => {
-    const { request, reads } = fixture();
+    const { request, reads } = await fixture();
     expect(
       (await request("/admin/api/login", "POST", { password }, undefined, "http://example.invalid"))
         .status,
@@ -83,7 +83,7 @@ describe("admin HTTP boundary", () => {
   });
 
   it("loads authenticated data and revokes the cookie on logout", async () => {
-    const { request, reads } = fixture();
+    const { request, reads } = await fixture();
     const login = await request("/admin/api/login", "POST", { password });
     const cookie = login.headers["set-cookie"]!;
     expect((await request("/admin/api/resources", "GET", undefined, cookie)).status).toBe(200);
@@ -92,8 +92,45 @@ describe("admin HTTP boundary", () => {
     expect((await request("/admin/api/resources", "GET", undefined, cookie)).status).toBe(401);
   });
 
+  it("requires the old password and matching confirmation, then revokes existing cookies", async () => {
+    const { request } = await fixture();
+    const next = "new-example-password-for-http";
+    const login = await request("/admin/api/login", "POST", { password });
+    const cookie = login.headers["set-cookie"]!;
+    const body = { currentPassword: password, newPassword: next, confirmation: next };
+    expect(
+      (await request("/admin/api/password", "POST", body, cookie, "http://example.invalid")).status,
+    ).toBe(403);
+    const wrong = await request(
+      "/admin/api/password",
+      "POST",
+      { ...body, currentPassword: "wrong" },
+      cookie,
+    );
+    expect(wrong.status).toBe(403);
+    expect(JSON.parse(wrong.body).code).toBe("CURRENT_PASSWORD_INVALID");
+    const mismatch = await request(
+      "/admin/api/password",
+      "POST",
+      { ...body, confirmation: "different" },
+      cookie,
+    );
+    expect(mismatch.status).toBe(400);
+    expect(JSON.parse(mismatch.body).code).toBe("PASSWORD_CONFIRMATION_MISMATCH");
+    const changed = await request("/admin/api/password", "POST", body, cookie);
+    expect(changed.status).toBe(200);
+    expect(changed.headers["set-cookie"]).toContain("Max-Age=0");
+    expect((await request("/admin/api/resources", "GET", undefined, cookie)).status).toBe(401);
+    expect((await request("/admin/api/login", "POST", { password })).status).toBe(401);
+    const fresh = await request("/admin/api/login", "POST", { password: next });
+    expect(fresh.status).toBe(200);
+    expect(
+      (await request("/admin/api/resources", "GET", undefined, fresh.headers["set-cookie"])).status,
+    ).toBe(200);
+  });
+
   it("does not expose server paths or source files through static routes", async () => {
-    const { request } = fixture();
+    const { request } = await fixture();
     expect((await request("/server.js")).status).toBe(404);
     const response = await request("/admin/assets/..%2f..%2fserver.js");
     expect(response.status).toBe(404);
@@ -101,7 +138,7 @@ describe("admin HTTP boundary", () => {
   });
 
   it("requires HTTPS origins and Secure cookies on the public proxy, while retaining loopback access", async () => {
-    const { request } = fixture(true);
+    const { request } = await fixture(true);
     const login = await request(
       "/admin/api/login",
       "POST",
@@ -135,7 +172,7 @@ describe("admin HTTP boundary", () => {
       await mkdir(join(directory, "assets"));
       await writeFile(join(directory, "index.html"), "admin shell");
       await writeFile(join(directory, "assets", "index.js"), "admin asset");
-      const { request } = fixture(false, directory);
+      const { request } = await fixture(false, directory);
       expect((await request("/admin")).body).toBe("admin shell");
       expect((await request("/admin/")).body).toBe("admin shell");
       expect((await request("/admin/assets/index.js")).body).toBe("admin asset");

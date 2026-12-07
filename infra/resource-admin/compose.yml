@@ -18,12 +18,15 @@ services:
       PORT: "3184"
       ADMIN_HOST: 0.0.0.0
       ADMIN_PASSWORD_FILE: /run/secrets/resource_admin_password
+      ADMIN_AUTH_FILE: /data/admin-auth.json
       RESOURCE_ENGINE_URL: http://resource-engine:2375
       RESOURCE_MEMORY_MB: "4096"
       RESOURCE_CPUS: "4"
     ports:
       - "127.0.0.1:5184:3184"
     secrets: [resource_admin_password]
+    volumes:
+      - resource-admin-auth:/data
     networks: [resource-admin-control, resource-admin-web]
     depends_on:
       resource-engine:
@@ -63,6 +66,7 @@ secrets:
     file: ${ADMIN_PASSWORD_PATH:-./.local/admin-password}
 
 volumes:
+  resource-admin-auth:
   resource-admin-data:
     # Keep the existing engine data when moving its services into the rakazo project.
     name: rakazo-admin-codex_engine-data

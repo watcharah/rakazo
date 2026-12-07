@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { DockerResources } from "@rakazo/adapters/docker-resources";
@@ -8,7 +7,10 @@ import { AdminAuth } from "./auth.js";
 
 const passwordFile = process.env.ADMIN_PASSWORD_FILE;
 if (!passwordFile) throw new Error("ADMIN_PASSWORD_FILE is required");
-const password = (await readFile(passwordFile, "utf8")).trim();
+const auth = await AdminAuth.open(
+  process.env.ADMIN_AUTH_FILE ?? "/data/admin-auth.json",
+  passwordFile,
+);
 const memoryMb = Number(process.env.RESOURCE_MEMORY_MB ?? 8192);
 const cpus = Number(process.env.RESOURCE_CPUS ?? 4);
 if (!Number.isInteger(memoryMb) || memoryMb < 256 || !Number.isFinite(cpus) || cpus < 0.25)
@@ -19,7 +21,7 @@ const provider = new DockerResources(process.env.RESOURCE_ENGINE_URL ?? "http://
 });
 const handler = adminHandler(
   new ResourceManager(provider),
-  new AdminAuth(password),
+  auth,
   fileURLToPath(new URL("./public", import.meta.url)),
   process.env.ADMIN_SECURE_COOKIE === "true",
 );

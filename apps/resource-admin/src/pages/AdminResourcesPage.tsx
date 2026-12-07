@@ -37,6 +37,7 @@ import {
   ChevronRight,
   Cpu,
   HardDrive,
+  KeyRound,
   LayoutDashboard,
   LoaderCircle,
   LogOut,
@@ -54,6 +55,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api.js";
+import { AdminPasswordPage } from "./AdminPasswordPage.js";
 
 const gb = (mb: number) => `${(mb / 1024).toLocaleString("th", { maximumFractionDigits: 2 })} GB`;
 type Editor = "new" | ManagedResource | null;
@@ -66,11 +68,22 @@ export function AdminResourcesPage() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [space, setSpace] = useState("all");
-  const [view, setView] = useState(window.location.hash === "#overview" ? "overview" : "resources");
+  const [view, setView] = useState(
+    ["#overview", "#password"].includes(window.location.hash)
+      ? window.location.hash.slice(1)
+      : "resources",
+  );
   const [editor, setEditor] = useState<Editor>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [dark, setDark] = useState(document.documentElement.dataset.theme === "dark");
   const loadSequence = useRef(0);
+
+  function signedOut() {
+    loadSequence.current++;
+    setSession("out");
+    setSnapshot(null);
+    setEditor(null);
+  }
 
   async function load() {
     const sequence = ++loadSequence.current;
@@ -102,6 +115,9 @@ export function AdminResourcesPage() {
     if (session !== "in") return;
     const events = new EventSource("/admin/api/notifications/subscribe");
     events.addEventListener("resources", load);
+    events.onerror = () => {
+      void load();
+    };
     const catchUp = () => {
       if (document.visibilityState === "visible") void load();
     };
@@ -116,7 +132,7 @@ export function AdminResourcesPage() {
   useEffect(() => {
     const change = () => {
       const hash = window.location.hash;
-      if (hash === "#overview" || hash === "#resources") setView(hash.slice(1));
+      if (["#overview", "#resources", "#password"].includes(hash)) setView(hash.slice(1));
     };
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
@@ -168,6 +184,7 @@ export function AdminResourcesPage() {
   const nav = [
     { key: "overview", label: t`ภาพรวม`, Icon: LayoutDashboard },
     { key: "resources", label: t`จัดสรร RAM / CPU`, Icon: HardDrive },
+    { key: "password", label: t`เปลี่ยนรหัสผ่าน`, Icon: KeyRound },
   ];
 
   return (
@@ -254,9 +271,7 @@ export function AdminResourcesPage() {
             onClick={async () => {
               try {
                 await api("logout", {});
-                loadSequence.current++;
-                setSession("out");
-                setSnapshot(null);
+                signedOut();
               } catch {
                 toast.error(t`ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง`);
               }
@@ -271,14 +286,22 @@ export function AdminResourcesPage() {
         <header className="admin-header">
           <div className="flex min-w-0 items-center gap-4">
             <div className="hidden size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card sm:flex">
-              <HardDrive className="size-5" />
+              {view === "password" ? (
+                <KeyRound className="size-5" />
+              ) : (
+                <HardDrive className="size-5" />
+              )}
             </div>
             <div>
               <p className="mb-1 text-label text-muted-foreground">
-                <Trans>ศูนย์ผู้ดูแลระบบ / ทรัพยากร</Trans>
+                {view === "password" ? t`ศูนย์ผู้ดูแลระบบ / บัญชี` : t`ศูนย์ผู้ดูแลระบบ / ทรัพยากร`}
               </p>
               <h1 className="text-heading2 font-semibold">
-                {view === "overview" ? t`ภาพรวมทรัพยากร` : t`จัดสรร RAM / CPU เครื่องรายตัว`}
+                {view === "password"
+                  ? t`เปลี่ยนรหัสผ่าน`
+                  : view === "overview"
+                    ? t`ภาพรวมทรัพยากร`
+                    : t`จัดสรร RAM / CPU เครื่องรายตัว`}
               </h1>
             </div>
           </div>
@@ -288,258 +311,266 @@ export function AdminResourcesPage() {
           </Badge>
         </header>
         <div className="admin-content">
-          {error && (
-            <div role="alert" className="rounded-xl border border-border bg-card p-4">
-              {error}{" "}
-              <span className="text-muted-foreground">
-                <Trans>ข้อมูลเดิมอาจไม่เป็นปัจจุบัน</Trans>
-              </span>
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <Metric
-              label={t`RAM ทั้งหมดในพื้นที่นี้`}
-              value={snapshot ? gb(snapshot.capacity.memoryMb) : "—"}
-              detail={t`ขีดจำกัดสำหรับจัดสรร`}
-              Icon={HardDrive}
-            />
-            <Metric
-              label={t`RAM ที่จัดสรรแล้ว`}
-              value={snapshot ? gb(allocated.memoryMb) : "—"}
-              detail={
-                snapshot ? t`เหลือ ${gb(snapshot.capacity.memoryMb - allocated.memoryMb)}` : "—"
-              }
-              Icon={MemoryStick}
-            />
-            <Metric
-              label={t`CPU ที่จัดสรรแล้ว`}
-              value={snapshot ? `${allocated.cpus} / ${snapshot.capacity.cpus}` : "—"}
-              detail="vCPU"
-              Icon={Cpu}
-            />
-            <Metric
-              label={t`เครื่องที่เปิดใช้งาน`}
-              value={snapshot ? `${running} / ${resources.length}` : "—"}
-              detail={t`คอนเทนเนอร์`}
-              Icon={Activity}
-            />
-          </div>
-          {view === "overview" ? (
-            <Card className="p-5">
-              <SectionHeading as="h2" variant="heading">
-                <Trans>การจัดสรรตามแผนก</Trans>
-              </SectionHeading>
-              {spaces.length === 0 ? (
-                <Empty>
-                  <EmptyTitle>
-                    <Trans>ยังไม่มีทรัพยากร</Trans>
-                  </EmptyTitle>
-                  <EmptyDescription>
-                    <Trans>เพิ่มเครื่องในหน้าจัดสรร RAM / CPU</Trans>
-                  </EmptyDescription>
-                </Empty>
-              ) : (
-                <div className="divide-y divide-border">
-                  {spaces.map((name) => {
-                    const entries = resources.filter((resource) => resource.space === name);
-                    const ram = entries.reduce((sum, r) => sum + r.memoryMb, 0);
-                    return (
-                      <div
-                        key={name}
-                        className="flex flex-wrap items-center justify-between gap-3 py-4"
-                      >
-                        <span className="font-medium">{name}</span>
-                        <span className="text-muted-foreground">
-                          {t`${entries.length} เครื่อง`} · {gb(ram)} ·{" "}
-                          {entries.reduce((sum, r) => sum + r.cpus, 0)} vCPU
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
+          {view === "password" ? (
+            <AdminPasswordPage onSignedOut={signedOut} />
           ) : (
-            <Card className="gap-0 p-0">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-                <div>
-                  <SectionHeading as="h2" variant="heading">
-                    <Trans>เครื่องทั้งหมด</Trans>
-                  </SectionHeading>
-                  <p className="mt-1 text-body-sm text-muted-foreground">{t`${resources.length} เครื่องในพื้นที่นี้`}</p>
+            <>
+              {error && (
+                <div role="alert" className="rounded-xl border border-border bg-card p-4">
+                  {error}{" "}
+                  <span className="text-muted-foreground">
+                    <Trans>ข้อมูลเดิมอาจไม่เป็นปัจจุบัน</Trans>
+                  </span>
                 </div>
-                <div className="flex gap-2">
-                  <Button variant="secondary" disabled={loading} onClick={load}>
-                    <RefreshCw
-                      className={loading ? "animate-spin motion-reduce:animate-none" : ""}
-                    />
-                    <Trans>รีเฟรช</Trans>
-                  </Button>
-                  <Button disabled={!snapshot || !!error} onClick={() => setEditor("new")}>
-                    <Plus />
-                    <Trans>เพิ่มเครื่อง</Trans>
-                  </Button>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-end gap-3 border-y border-border bg-muted/30 px-5 py-4">
-                <Field className="min-w-48 flex-1">
-                  <FieldLabel htmlFor="resource-search">
-                    <Trans>ค้นหาเครื่องหรือแผนก</Trans>
-                  </FieldLabel>
-                  <div className="relative">
-                    <Search
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-2 left-3 size-4 text-muted-foreground"
-                    />
-                    <Input
-                      id="resource-search"
-                      className="pl-9"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder={t`พิมพ์เพื่อค้นหา…`}
-                    />
-                  </div>
-                </Field>
-                <Field className="w-full sm:w-48">
-                  <FieldLabel htmlFor="space-filter">
-                    <Trans>แผนก</Trans>
-                  </FieldLabel>
-                  <OptionSelect
-                    id="space-filter"
-                    value={space}
-                    options={[
-                      { value: "all", label: t`ทุกแผนก` },
-                      ...spaces.map((name) => ({ value: name, label: name })),
-                    ]}
-                    onValueChange={setSpace}
-                  />
-                </Field>
-              </div>
-              {filtered.length ? (
-                <div className="resource-table-wrap">
-                  <table className="resource-table">
-                    <thead>
-                      <tr>
-                        <th>
-                          <Trans>เครื่อง / แผนก</Trans>
-                        </th>
-                        <th>
-                          <Trans>สถานะ</Trans>
-                        </th>
-                        <th>
-                          <Trans>RAM ที่จัดสรร</Trans>
-                        </th>
-                        <th>CPU</th>
-                        <th className="text-right">
-                          <Trans>จัดการ</Trans>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filtered.map((resource) => (
-                        <tr key={resource.id}>
-                          <td data-label={t`เครื่อง / แผนก`}>
-                            <div className="flex items-center gap-3">
-                              <div className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-muted/50">
-                                <Box className="size-4 text-muted-foreground" />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="break-words font-medium">{resource.name}</p>
-                                <p className="mt-1 break-words text-body-sm text-muted-foreground">
-                                  {resource.space}
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-                          <td data-label={t`สถานะ`}>
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-body-sm ${resource.state === "running" ? "bg-success/10 text-foreground [&_svg]:text-success" : "bg-muted text-muted-foreground"}`}
-                            >
-                              {resource.state === "running" ? (
-                                <Check className="size-3.5" />
-                              ) : (
-                                <Pause className="size-3.5" />
-                              )}
-                              {resource.state === "running" ? t`ทำงานอยู่` : t`หยุดอยู่`}
-                            </span>
-                          </td>
-                          <td data-label={t`RAM ที่จัดสรร`}>
-                            <span className="font-medium tabular-nums">
-                              {gb(resource.memoryMb)}
-                            </span>
-                            <p className="mt-1 text-body-sm text-muted-foreground">
-                              {resource.memoryMb.toLocaleString()} MB
-                            </p>
-                          </td>
-                          <td data-label="CPU">
-                            <span className="inline-flex items-center gap-2 tabular-nums">
-                              <Cpu className="size-4 text-muted-foreground" />
-                              {resource.cpus} vCPU
-                            </span>
-                          </td>
-                          <td data-label={t`จัดการ`}>
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                variant="secondary"
-                                disabled={!!pending || !!error}
-                                onClick={() => setEditor(resource)}
-                                aria-label={t`แก้ไข ${resource.name}`}
-                              >
-                                <Settings2 />
-                                <Trans>แก้ไข</Trans>
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                disabled={!!pending || !!error}
-                                aria-label={
-                                  resource.state === "running"
-                                    ? t`หยุด ${resource.name}`
-                                    : t`เปิด ${resource.name}`
-                                }
-                                onClick={() =>
-                                  mutate(resource.state === "running" ? "stop" : "start", {
-                                    id: resource.id,
-                                  })
-                                }
-                              >
-                                {resource.state === "running" ? <Pause /> : <Play />}
-                                {resource.state === "running" ? t`หยุด` : t`เปิด`}
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <Empty className="min-h-80">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Box />
-                    </EmptyMedia>
-                    <EmptyTitle>
-                      {resources.length ? t`ไม่พบเครื่องที่ค้นหา` : t`เริ่มต้นด้วยเครื่องแรก`}
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      {resources.length
-                        ? t`ลองเปลี่ยนคำค้นหาหรือแผนก`
-                        : t`เพิ่มคอนเทนเนอร์และกำหนด RAM / CPU สำหรับแผนกของคุณ`}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
               )}
-              <div className="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-3 text-body-sm text-muted-foreground">
-                <span>{t`แสดง ${filtered.length} จาก ${resources.length} เครื่อง`}</span>
-                <span>
-                  <Trans>ปรับทรัพยากรได้ขณะเครื่องทำงาน</Trans>
-                </span>
+              <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+                <Metric
+                  label={t`RAM ทั้งหมดในพื้นที่นี้`}
+                  value={snapshot ? gb(snapshot.capacity.memoryMb) : "—"}
+                  detail={t`ขีดจำกัดสำหรับจัดสรร`}
+                  Icon={HardDrive}
+                />
+                <Metric
+                  label={t`RAM ที่จัดสรรแล้ว`}
+                  value={snapshot ? gb(allocated.memoryMb) : "—"}
+                  detail={
+                    snapshot ? t`เหลือ ${gb(snapshot.capacity.memoryMb - allocated.memoryMb)}` : "—"
+                  }
+                  Icon={MemoryStick}
+                />
+                <Metric
+                  label={t`CPU ที่จัดสรรแล้ว`}
+                  value={snapshot ? `${allocated.cpus} / ${snapshot.capacity.cpus}` : "—"}
+                  detail="vCPU"
+                  Icon={Cpu}
+                />
+                <Metric
+                  label={t`เครื่องที่เปิดใช้งาน`}
+                  value={snapshot ? `${running} / ${resources.length}` : "—"}
+                  detail={t`คอนเทนเนอร์`}
+                  Icon={Activity}
+                />
               </div>
-            </Card>
+              {view === "overview" ? (
+                <Card className="p-5">
+                  <SectionHeading as="h2" variant="heading">
+                    <Trans>การจัดสรรตามแผนก</Trans>
+                  </SectionHeading>
+                  {spaces.length === 0 ? (
+                    <Empty>
+                      <EmptyTitle>
+                        <Trans>ยังไม่มีทรัพยากร</Trans>
+                      </EmptyTitle>
+                      <EmptyDescription>
+                        <Trans>เพิ่มเครื่องในหน้าจัดสรร RAM / CPU</Trans>
+                      </EmptyDescription>
+                    </Empty>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {spaces.map((name) => {
+                        const entries = resources.filter((resource) => resource.space === name);
+                        const ram = entries.reduce((sum, r) => sum + r.memoryMb, 0);
+                        return (
+                          <div
+                            key={name}
+                            className="flex flex-wrap items-center justify-between gap-3 py-4"
+                          >
+                            <span className="font-medium">{name}</span>
+                            <span className="text-muted-foreground">
+                              {t`${entries.length} เครื่อง`} · {gb(ram)} ·{" "}
+                              {entries.reduce((sum, r) => sum + r.cpus, 0)} vCPU
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </Card>
+              ) : (
+                <Card className="gap-0 p-0">
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+                    <div>
+                      <SectionHeading as="h2" variant="heading">
+                        <Trans>เครื่องทั้งหมด</Trans>
+                      </SectionHeading>
+                      <p className="mt-1 text-body-sm text-muted-foreground">{t`${resources.length} เครื่องในพื้นที่นี้`}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button variant="secondary" disabled={loading} onClick={load}>
+                        <RefreshCw
+                          className={loading ? "animate-spin motion-reduce:animate-none" : ""}
+                        />
+                        <Trans>รีเฟรช</Trans>
+                      </Button>
+                      <Button disabled={!snapshot || !!error} onClick={() => setEditor("new")}>
+                        <Plus />
+                        <Trans>เพิ่มเครื่อง</Trans>
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-end gap-3 border-y border-border bg-muted/30 px-5 py-4">
+                    <Field className="min-w-48 flex-1">
+                      <FieldLabel htmlFor="resource-search">
+                        <Trans>ค้นหาเครื่องหรือแผนก</Trans>
+                      </FieldLabel>
+                      <div className="relative">
+                        <Search
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-2 left-3 size-4 text-muted-foreground"
+                        />
+                        <Input
+                          id="resource-search"
+                          className="pl-9"
+                          value={search}
+                          onChange={(event) => setSearch(event.target.value)}
+                          placeholder={t`พิมพ์เพื่อค้นหา…`}
+                        />
+                      </div>
+                    </Field>
+                    <Field className="w-full sm:w-48">
+                      <FieldLabel htmlFor="space-filter">
+                        <Trans>แผนก</Trans>
+                      </FieldLabel>
+                      <OptionSelect
+                        id="space-filter"
+                        value={space}
+                        options={[
+                          { value: "all", label: t`ทุกแผนก` },
+                          ...spaces.map((name) => ({ value: name, label: name })),
+                        ]}
+                        onValueChange={setSpace}
+                      />
+                    </Field>
+                  </div>
+                  {filtered.length ? (
+                    <div className="resource-table-wrap">
+                      <table className="resource-table">
+                        <thead>
+                          <tr>
+                            <th>
+                              <Trans>เครื่อง / แผนก</Trans>
+                            </th>
+                            <th>
+                              <Trans>สถานะ</Trans>
+                            </th>
+                            <th>
+                              <Trans>RAM ที่จัดสรร</Trans>
+                            </th>
+                            <th>CPU</th>
+                            <th className="text-right">
+                              <Trans>จัดการ</Trans>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filtered.map((resource) => (
+                            <tr key={resource.id}>
+                              <td data-label={t`เครื่อง / แผนก`}>
+                                <div className="flex items-center gap-3">
+                                  <div className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-muted/50">
+                                    <Box className="size-4 text-muted-foreground" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="break-words font-medium">{resource.name}</p>
+                                    <p className="mt-1 break-words text-body-sm text-muted-foreground">
+                                      {resource.space}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td data-label={t`สถานะ`}>
+                                <span
+                                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-body-sm ${resource.state === "running" ? "bg-success/10 text-foreground [&_svg]:text-success" : "bg-muted text-muted-foreground"}`}
+                                >
+                                  {resource.state === "running" ? (
+                                    <Check className="size-3.5" />
+                                  ) : (
+                                    <Pause className="size-3.5" />
+                                  )}
+                                  {resource.state === "running" ? t`ทำงานอยู่` : t`หยุดอยู่`}
+                                </span>
+                              </td>
+                              <td data-label={t`RAM ที่จัดสรร`}>
+                                <span className="font-medium tabular-nums">
+                                  {gb(resource.memoryMb)}
+                                </span>
+                                <p className="mt-1 text-body-sm text-muted-foreground">
+                                  {resource.memoryMb.toLocaleString()} MB
+                                </p>
+                              </td>
+                              <td data-label="CPU">
+                                <span className="inline-flex items-center gap-2 tabular-nums">
+                                  <Cpu className="size-4 text-muted-foreground" />
+                                  {resource.cpus} vCPU
+                                </span>
+                              </td>
+                              <td data-label={t`จัดการ`}>
+                                <div className="flex justify-end gap-2">
+                                  <Button
+                                    variant="secondary"
+                                    disabled={!!pending || !!error}
+                                    onClick={() => setEditor(resource)}
+                                    aria-label={t`แก้ไข ${resource.name}`}
+                                  >
+                                    <Settings2 />
+                                    <Trans>แก้ไข</Trans>
+                                  </Button>
+                                  <Button
+                                    variant="secondary"
+                                    disabled={!!pending || !!error}
+                                    aria-label={
+                                      resource.state === "running"
+                                        ? t`หยุด ${resource.name}`
+                                        : t`เปิด ${resource.name}`
+                                    }
+                                    onClick={() =>
+                                      mutate(resource.state === "running" ? "stop" : "start", {
+                                        id: resource.id,
+                                      })
+                                    }
+                                  >
+                                    {resource.state === "running" ? <Pause /> : <Play />}
+                                    {resource.state === "running" ? t`หยุด` : t`เปิด`}
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <Empty className="min-h-80">
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                          <Box />
+                        </EmptyMedia>
+                        <EmptyTitle>
+                          {resources.length ? t`ไม่พบเครื่องที่ค้นหา` : t`เริ่มต้นด้วยเครื่องแรก`}
+                        </EmptyTitle>
+                        <EmptyDescription>
+                          {resources.length
+                            ? t`ลองเปลี่ยนคำค้นหาหรือแผนก`
+                            : t`เพิ่มคอนเทนเนอร์และกำหนด RAM / CPU สำหรับแผนกของคุณ`}
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  )}
+                  <div className="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-3 text-body-sm text-muted-foreground">
+                    <span>{t`แสดง ${filtered.length} จาก ${resources.length} เครื่อง`}</span>
+                    <span>
+                      <Trans>ปรับทรัพยากรได้ขณะเครื่องทำงาน</Trans>
+                    </span>
+                  </div>
+                </Card>
+              )}
+              <p className="text-body-sm text-muted-foreground">
+                <Trans>
+                  เครื่องในหน้านี้เป็นคอนเทนเนอร์ Docker สำหรับจัดสรรทรัพยากร ไม่ใช่เครื่องเสมือนเต็มระบบ
+                </Trans>
+              </p>
+            </>
           )}
-          <p className="text-body-sm text-muted-foreground">
-            <Trans>เครื่องในหน้านี้เป็นคอนเทนเนอร์ Docker สำหรับจัดสรรทรัพยากร ไม่ใช่เครื่องเสมือนเต็มระบบ</Trans>
-          </p>
         </div>
       </main>
       {editor && (

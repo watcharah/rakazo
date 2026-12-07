@@ -72,7 +72,7 @@ export function adminHandler(
         }
         if (url.pathname === "/admin/api/login" && req.method === "POST") {
           const input = (await jsonBody(req)) as { password?: unknown } | null;
-          const token = auth.login(typeof input?.password === "string" ? input.password : "");
+          const token = await auth.login(typeof input?.password === "string" ? input.password : "");
           if (!token)
             throw new ClientError(
               "UNAUTHORIZED",
@@ -83,6 +83,21 @@ export function adminHandler(
         }
         const expiry = auth.expires(req.headers.cookie);
         if (!expiry) throw new ClientError("UNAUTHORIZED", "กรุณาเข้าสู่ระบบ");
+        if (url.pathname === "/admin/api/password" && req.method === "POST") {
+          const input = (await jsonBody(req)) as {
+            currentPassword?: unknown;
+            newPassword?: unknown;
+            confirmation?: unknown;
+          } | null;
+          await auth.changePassword(
+            input?.currentPassword,
+            input?.newPassword,
+            input?.confirmation,
+          );
+          res.setHeader("set-cookie", cookie("", 0, secureCookie));
+          for (const listener of listeners) listener.end();
+          return send(200, { ok: true });
+        }
         if (url.pathname === "/admin/api/logout" && req.method === "POST") {
           auth.logout();
           res.setHeader("set-cookie", cookie("", 0, secureCookie));
@@ -143,7 +158,8 @@ export function adminHandler(
       res.end(content);
     } catch (error) {
       if (res.headersSent) return res.end();
-      if (error instanceof ClientError) return send(statuses[error.kind], { error: error.message });
+      if (error instanceof ClientError)
+        return send(statuses[error.kind], { error: error.message, code: error.code });
       send(503, { error: "เชื่อมต่อระบบไม่สำเร็จ กรุณาลองอีกครั้ง" });
     }
   };

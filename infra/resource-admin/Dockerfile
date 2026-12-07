@@ -12,6 +12,7 @@ FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /app/apps/resource-admin/dist ./dist
+RUN install -d -m 700 -o node -g node /data
 USER node
 EXPOSE 3184
 CMD ["node", "dist/server.js"]
