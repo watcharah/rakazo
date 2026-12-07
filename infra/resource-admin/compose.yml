@@ -1,7 +1,7 @@
-name: rakazo-admin-codex
+name: rakazo
 
 services:
-  admin:
+  resource-admin:
     build:
       context: ../..
       dockerfile: infra/resource-admin/Dockerfile
@@ -17,16 +17,16 @@ services:
       NODE_ENV: production
       PORT: "3184"
       ADMIN_HOST: 0.0.0.0
-      ADMIN_PASSWORD_FILE: /run/secrets/admin_password
-      RESOURCE_ENGINE_URL: http://engine:2375
+      ADMIN_PASSWORD_FILE: /run/secrets/resource_admin_password
+      RESOURCE_ENGINE_URL: http://resource-engine:2375
       RESOURCE_MEMORY_MB: "4096"
       RESOURCE_CPUS: "4"
     ports:
       - "127.0.0.1:5184:3184"
-    secrets: [admin_password]
-    networks: [control, web]
+    secrets: [resource_admin_password]
+    networks: [resource-admin-control, resource-admin-web]
     depends_on:
-      engine:
+      resource-engine:
         condition: service_healthy
     healthcheck:
       test:
@@ -40,7 +40,7 @@ services:
       timeout: 5s
       retries: 5
 
-  engine:
+  resource-engine:
     image: docker:29-dind
     privileged: true
     restart: unless-stopped
@@ -50,8 +50,8 @@ services:
     mem_limit: 5g
     cpus: 4
     volumes:
-      - engine-data:/var/lib/docker
-    networks: [control, egress]
+      - resource-admin-data:/var/lib/docker
+    networks: [resource-admin-control, resource-admin-egress]
     healthcheck:
       test: [CMD, docker, info]
       interval: 5s
@@ -59,14 +59,17 @@ services:
       retries: 30
 
 secrets:
-  admin_password:
+  resource_admin_password:
     file: ${ADMIN_PASSWORD_PATH:-./.local/admin-password}
 
 volumes:
-  engine-data:
+  resource-admin-data:
+    # Keep the existing engine data when moving its services into the rakazo project.
+    name: rakazo-admin-codex_engine-data
+    external: true
 
 networks:
-  control:
+  resource-admin-control:
     internal: true
-  egress:
-  web:
+  resource-admin-egress:
+  resource-admin-web:

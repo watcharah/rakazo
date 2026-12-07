@@ -10,7 +10,7 @@ node infra/resource-admin/run.mjs
 
 เปิด <http://localhost:5184/admin> แล้วใช้รหัสผ่านจากไฟล์
 `infra/resource-admin/.local/admin-password` ซึ่งสร้างแบบสุ่มครั้งแรกและถูก Git ignore
-รหัสผ่านต้องมีอย่างน้อย 16 ตัวอักษร เปลี่ยนได้โดยแก้ไฟล์นี้แล้ว restart service `admin`
+รหัสผ่านต้องมีอย่างน้อย 16 ตัวอักษร เปลี่ยนได้โดยแก้ไฟล์นี้แล้ว restart service `resource-admin`
 ห้ามนำไฟล์รหัสผ่านเข้า Git
 
 ```sh
@@ -20,20 +20,22 @@ node infra/resource-admin/run.mjs down
 
 ## Isolation
 
-- Compose project `rakazo-admin-codex` มี network และ volume ของตัวเอง
+- อยู่ใน Compose project `rakazo` เดียวกับแอปหลัก ใช้ชื่อบริการ `resource-admin` และ `resource-engine`
+- ใช้ network เฉพาะของแอดมิน และคง volume `rakazo-admin-codex_engine-data` เดิมไว้เพื่อรักษาข้อมูล
 - ใช้ Docker-in-Docker engine ของตัวเอง ไม่มีการ mount Docker socket ของ host
 - ไม่อ่าน `.env` ของแอปหลัก ไม่ใช้ฐานข้อมูลหรือ volume เดิม และไม่เปลี่ยน branch หรือ remote
 - หน้าเว็บเปิดบน loopback port 5184 เท่านั้น Engine API ไม่ publish port ออกสู่ host
 - Engine ใช้ `privileged` ตามข้อกำหนดของ Docker-in-Docker จึงเหมาะกับการพัฒนาในเครื่องที่เชื่อถือได้
   การแยกนี้ไม่ใช่ขอบเขตความปลอดภัยสำหรับโค้ดที่ไม่น่าเชื่อถือ
-- งบจัดสรรเริ่มต้น 4 GB RAM / 4 vCPU ตั้งใน service `admin`; engine ถูกจำกัด 5 GB / 4 CPU
+- งบจัดสรรเริ่มต้น 4 GB RAM / 4 vCPU ตั้งใน service `resource-admin`; engine ถูกจำกัด 5 GB / 4 CPU
   เผื่อ RAM ให้ daemon และปรับทั้งสองส่วนใน Compose เมื่อเปลี่ยนงบ
 - จองงบให้เครื่องที่หยุดอยู่ด้วย เพื่อเปิดใหม่ได้โดยไม่จองเกินทั้งหมด
 - รายการและค่าทรัพยากรเก็บใน Docker engine volume และคงอยู่หลัง `down` / `up`
 - เครื่องใหม่เริ่มในสถานะหยุด ใช้ Alpine แบบอ่านอย่างเดียว ไม่มี network, host mount หรือสิทธิ์ root
   เป็นคอนเทนเนอร์สำหรับจัดสรรทรัพยากร ไม่ใช่ VM หรือเดสก์ท็อป Rakazo
 
-`down` ไม่ลบข้อมูล หลีกเลี่ยง `down --volumes` หากต้องการเก็บเครื่องไว้
+คำสั่ง `run.mjs down` หยุดและลบเฉพาะสองบริการแอดมิน โดยเก็บ network และ volume ไว้
+ใช้สคริปต์นี้สำหรับเปิด/ปิดแอดมิน เพื่อให้บริการหลักในกลุ่ม `rakazo` ทำงานต่อได้
 ต้องมี Docker Compose v2 และอินเทอร์เน็ตครั้งแรกสำหรับ build/pull image
 พอร์ตนี้เป็น HTTP สำหรับ localhost; หากจะให้เข้าจากภายนอก ต้องวาง HTTPS reverse proxy
 และตั้ง `ADMIN_SECURE_COOKIE=true` ก่อน
