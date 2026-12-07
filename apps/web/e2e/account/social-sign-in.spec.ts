@@ -259,9 +259,7 @@ test("provider-only sign-in keeps both provider actions as buttons", async ({ pa
   await captureScreenshot(page, testInfo, "sign-in-provider-only");
 });
 
-test("linked social accounts use a supported deletion confirmation method", async ({
-  page,
-}, testInfo) => {
+test("linked social accounts keep self-service deletion disabled", async ({ page }, testInfo) => {
   await signup(
     page,
     `social-confirmation-${Date.now()}@rakazo.test`,
@@ -287,18 +285,11 @@ test("linked social accounts use a supported deletion confirmation method", asyn
     }),
   );
   const settings = await openUserSettings(page);
-  await settings.getByTestId("delete-account").click();
+  await expect(settings.getByTestId("delete-account")).toBeDisabled();
   await expect(
     settings.getByRole("button", { name: "Send deletion code", exact: true }),
-  ).toBeVisible();
-  await expect(settings.getByRole("button", { name: "Sign in again", exact: true })).toHaveCount(0);
-  await expect(
-    settings.getByRole("button", { name: "Continue with Google", exact: true }),
   ).toHaveCount(0);
-  await expect(
-    settings.getByRole("button", { name: "Continue with Apple", exact: true }),
-  ).toHaveCount(0);
-  await captureScreenshot(page, testInfo, "social-account-deletion-confirmation");
+  await captureScreenshot(page, testInfo, "social-account-deletion-disabled");
 });
 
 test("provider errors stay centered below a contained stack", async ({ page }, testInfo) => {

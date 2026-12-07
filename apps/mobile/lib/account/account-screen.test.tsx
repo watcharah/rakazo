@@ -20,12 +20,7 @@ import type * as ApiServer from "../api/api-server";
 import type * as Session from "../api/session";
 import { currentSessionGeneration } from "../api/session";
 import type * as ApiAuth from "../auth/api-auth";
-import {
-  deleteAccount,
-  fetchAccountSecurity,
-  requestAccountDeletionCode,
-  signOut,
-} from "../auth/api-auth";
+import { deleteAccount, fetchAccountSecurity, signOut } from "../auth/api-auth";
 import { replaceWithSignIn } from "../auth/auth-routing";
 import { endCallBeforeSessionEnd } from "../calls/call-session";
 import { setResponseStreamingPreference } from "../preferences/response-streaming";
@@ -33,7 +28,6 @@ import { accountRpcQuery, queryClient } from "../query/query";
 import { registerSettingsSheet } from "../settings/settings-sheet";
 import type * as ThreadFeedback from "../thread/send/thread-feedback";
 import { hasUnsentSends } from "../thread/send/thread-feedback";
-import { promptAccountDeletion } from "./delete-account-prompt";
 
 type Pressed = {
   children?: ReactNode;
@@ -764,110 +758,21 @@ it("keeps a late failure from an earlier settings visit silent after a newer sam
   expect(Alert.alert).not.toHaveBeenCalled();
 });
 
-it("asks for the current password, shows a failed delete, and signs out after a successful one", async () => {
+it("keeps account deletion visible but disabled", async () => {
   const view = await renderAccount(Profile);
-  await view.press("Delete account");
-  const input = view.screen.querySelector<HTMLInputElement>('input[aria-label="Current password"]');
-  expect(input?.type).toBe("password");
-  expect(view.button("Delete")?.disabled).toBe(true);
-
-  vi.mocked(deleteAccount).mockRejectedValueOnce(new Error("wrong password"));
-  await view.type("Current password", "hunter2");
-  await view.press("Delete");
-  expect(deleteAccount).toHaveBeenCalledWith("hunter2");
-  expect(view.alert()).toBe("Could not delete account");
-  expect(replaceWithSignIn).not.toHaveBeenCalled();
-
-  await view.type("Current password", "correct horse");
-  expect(view.alert()).toBeNull();
-  await view.press("Delete");
-  expect(deleteAccount).toHaveBeenLastCalledWith("correct horse");
-  expect(replaceWithSignIn).toHaveBeenCalledWith("/sign-in");
-  expect(view.screen.querySelector("section")).toBeNull();
-});
-
-it("deletes with the password from the native prompt when one is shown", async () => {
-  vi.mocked(promptAccountDeletion).mockReturnValueOnce(true);
-  const view = await renderAccount(Profile);
+  expect(view.button("Delete account")?.disabled).toBe(true);
   await view.press("Delete account");
   expect(view.screen.querySelector("section")).toBeNull();
-  const [{ onSubmit }] = vi.mocked(promptAccountDeletion).mock.calls[0]!;
-  await act(async () => onSubmit("hunter2"));
-  expect(deleteAccount).toHaveBeenCalledWith("hunter2");
-  expect(replaceWithSignIn).toHaveBeenCalledWith("/sign-in");
-});
-
-it("refreshes an expired sign-in proof and keeps the deletion dialog open", async () => {
-  vi.mocked(fetchAccountSecurity).mockResolvedValue(
-    security({
-      hasPassword: false,
-      freshOidcAuth: true,
-      sso: { name: "Example SSO" },
-      ssoLinked: true,
-    }),
-  );
-  const view = await renderAccount(Profile);
-  await view.press("Delete account");
-  // The proof expires while the dialog is open.
-  vi.mocked(fetchAccountSecurity).mockResolvedValue(
-    security({
-      hasPassword: false,
-      freshOidcAuth: false,
-      sso: { name: "Example SSO" },
-      ssoLinked: true,
-    }),
-  );
-  await view.press("Delete");
   expect(deleteAccount).not.toHaveBeenCalled();
-  expect(replaceWithSignIn).not.toHaveBeenCalled();
-  expect(view.screen.querySelector("section")).not.toBeNull();
-  expect(view.button("Sign in again")?.disabled).toBe(false);
-  expect(view.button("Delete")?.disabled).toBe(true);
-});
-
-it("deletes with a still-fresh sign-in proof", async () => {
-  vi.mocked(fetchAccountSecurity).mockResolvedValue(
-    security({ hasPassword: false, freshOidcAuth: true }),
-  );
-  const view = await renderAccount(Profile);
-  await view.press("Delete account");
-  await view.press("Delete");
-  expect(deleteAccount).toHaveBeenCalledWith(undefined, undefined);
-  expect(replaceWithSignIn).toHaveBeenCalledWith("/sign-in");
-});
-
-it("submits only a trimmed deletion code, never whitespace", async () => {
-  vi.mocked(fetchAccountSecurity).mockResolvedValue(
-    security({ hasPassword: false, emailDeletion: true }),
-  );
-  const view = await renderAccount(Profile);
-  await view.press("Delete account");
-  await view.press("Send deletion code");
-  expect(requestAccountDeletionCode).toHaveBeenCalledOnce();
-  const input = view.screen.querySelector<HTMLInputElement>('input[aria-label="Deletion code"]');
-  expect(input?.type).toBe("text");
-
-  await view.type("Deletion code", "   ");
-  expect(view.button("Delete")?.disabled).toBe(true);
-  await view.press("Delete");
-  expect(deleteAccount).not.toHaveBeenCalled();
-
-  await view.type("Deletion code", " 123456 ");
-  await view.press("Delete");
-  expect(deleteAccount).toHaveBeenCalledWith(undefined, "123456");
-  expect(replaceWithSignIn).toHaveBeenCalledWith("/sign-in");
 });
 
 it.each([undefined, true, false])(
-  "respects the password-change policy (%s) while keeping password deletion",
+  "respects the password-change policy (%s) while disabling account deletion",
   async (passwordChangeEnabled) => {
     vi.mocked(fetchAccountSecurity).mockResolvedValue(security({ passwordChangeEnabled }));
     const view = await renderAccount(Profile);
     expect(Boolean(view.button("Change password"))).toBe(passwordChangeEnabled !== false);
-    await view.press("Delete account");
-    await view.type("Current password", "hunter2");
-    await view.press("Delete");
-    expect(deleteAccount).toHaveBeenCalledWith("hunter2");
+    expect(view.button("Delete account")?.disabled).toBe(true);
   },
 );
 

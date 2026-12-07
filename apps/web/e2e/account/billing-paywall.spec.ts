@@ -179,14 +179,11 @@ test("choose your own key or monthly credits, then add a one-time top-up", async
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page.getByText("Could not log out. Try again.", { exact: true })).toBeVisible();
   await page.unroute("**/api/auth/sign-out");
-  // The failed log out reloaded the page; reopen the menu to reach deletion.
+  // The failed log out reloaded the page; deletion stays visible but unavailable.
   await page.getByRole("button", { name: "Account", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Delete account" }).click();
-  const deletion = page.getByRole("dialog", { name: "Delete account" });
-  await expect(deletion.getByLabel("Current password")).toBeVisible();
-  await captureScreenshot(page, testInfo, "billing-delete-account");
+  await expect(page.getByRole("menuitem", { name: "Delete account" })).toBeDisabled();
+  await captureScreenshot(page, testInfo, "billing-delete-account-disabled");
   await page.keyboard.press("Escape");
-  await expect(deletion).toHaveCount(0);
   let purchase: { amountCents: number; monthly: boolean } | undefined;
   await page.route("**/rpc/billing/purchaseCredits", async (route) => {
     purchase = route.request().postDataJSON().json;

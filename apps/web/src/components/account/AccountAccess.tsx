@@ -28,6 +28,7 @@ export function AccountAccess({
         <Button
           variant="destructive-secondary"
           size="sm"
+          disabled
           data-testid="delete-account"
           onClick={() => setOpen((value) => !value)}
         >

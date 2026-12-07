@@ -1234,9 +1234,15 @@ function loopbackTwinOrigins(origin: string): string[] {
  * route under it stays closed, including ones a future plugin version adds.
  */
 export function isBlockedAuthPath(path: string): boolean {
-  // API keys are managed through the app's procedures, which ask the person to confirm it's them.
+  // Account deletion belongs to the deployment operator. API keys use app procedures that
+  // ask the person to confirm their identity.
   return (
-    path.startsWith("/organization") || path.startsWith("/api-key") || path === "/oauth2/consent"
+    path.startsWith("/organization") ||
+    path.startsWith("/api-key") ||
+    path === "/oauth2/consent" ||
+    path === "/delete-user" ||
+    path.startsWith("/delete-user/") ||
+    path.startsWith("/request-account-deletion")
   );
 }
 

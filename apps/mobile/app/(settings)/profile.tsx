@@ -315,8 +315,8 @@ export default function Profile() {
           <SettingsRow
             accessibilityRole="button"
             destructive
-            dimmed={pending}
-            disabled={pending}
+            dimmed
+            disabled
             onPress={() => void deletion.request()}
             title={t`Delete account`}
             trailing={

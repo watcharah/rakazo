@@ -209,14 +209,7 @@ name: Settings
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 50
-- tapOn: "Delete account"
-- extendedWaitUntil:
-    visible: ".*Delete your account.*"
-    timeout: 10000
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: 17-delete-prompt
-- tapOn: "Cancel"
+- takeScreenshot: 17-profile-delete-disabled
 - openLink: "rakazo:///general"
 - extendedWaitUntil:
     visible: "Language"

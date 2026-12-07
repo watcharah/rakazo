@@ -30,6 +30,17 @@ describe("auth policy", () => {
     }
   });
 
+  it("closes self-service account deletion, including callbacks for older clients", () => {
+    for (const path of [
+      "/delete-user",
+      "/delete-user/callback",
+      "/request-account-deletion",
+      "/request-account-deletion/",
+    ]) {
+      expect(isBlockedAuthPath(path), path).toBe(true);
+    }
+  });
+
   it("keeps the account routes the apps call", () => {
     for (const path of [
       "/sign-up/email",
@@ -39,7 +50,6 @@ describe("auth policy", () => {
       "/change-password",
       "/request-password-reset",
       "/reset-password",
-      "/delete-user",
     ]) {
       expect(isBlockedAuthPath(path), path).toBe(false);
     }

@@ -103,7 +103,7 @@ export function AccountMenu({
           <DropdownMenuItem onClick={onLogOut}>
             <Trans>Log out</Trans>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setDeleting(true)}>
+          <DropdownMenuItem disabled>
             <Trans>Delete account</Trans>
           </DropdownMenuItem>
         </DropdownMenuContent>
