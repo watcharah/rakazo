@@ -1,0 +1,16 @@
+services:
+  web:
+    command:
+      - node_modules/.bin/vite
+      - preview
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5173"
+      - --config
+      - /app/apps/web/resource-admin-proxy.config.mjs
+    volumes:
+      - type: bind
+        source: ${RESOURCE_ADMIN_DIRECTORY:?Set the absolute resource-admin directory}/web-proxy.config.mjs
+        target: /app/apps/web/resource-admin-proxy.config.mjs
+        read_only: true

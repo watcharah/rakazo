@@ -1,0 +1,11 @@
+services:
+  resource-admin:
+    environment:
+      ADMIN_SECURE_COOKIE: "true"
+    networks:
+      - resource-admin-ingress
+
+networks:
+  resource-admin-ingress:
+    external: true
+    name: ${RESOURCE_ADMIN_INGRESS_NETWORK:?Set the existing web network}

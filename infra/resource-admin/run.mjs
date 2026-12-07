@@ -1,10 +1,20 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdir, open } from "node:fs/promises";
+import { mkdir, open, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const directory = fileURLToPath(new URL("./", import.meta.url));
 const passwordPath = fileURLToPath(new URL("./.local/admin-password", import.meta.url));
+let httpsNetwork;
+try {
+  httpsNetwork = JSON.parse(
+    await readFile(new URL("./.local/https.json", import.meta.url), "utf8"),
+  ).network;
+  if (typeof httpsNetwork !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(httpsNetwork))
+    throw new Error("Invalid HTTPS ingress network");
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
 await mkdir(new URL("./.local/", import.meta.url), { recursive: true, mode: 0o700 });
 try {
   const file = await open(passwordPath, "wx", 0o644);
@@ -34,6 +44,7 @@ const env = {
   ADMIN_PASSWORD_PATH: passwordPath,
   COMPOSE_REMOVE_ORPHANS: "false",
   COMPOSE_IGNORE_ORPHANS: "true",
+  ...(httpsNetwork ? { RESOURCE_ADMIN_INGRESS_NETWORK: httpsNetwork } : {}),
 };
 
 if (command === "up") {
@@ -56,6 +67,7 @@ for (const args of options[command]) {
       "rakazo",
       "-f",
       `${directory}compose.yml`,
+      ...(httpsNetwork ? ["-f", `${directory}compose.https.yml`] : []),
       ...args,
     ],
     {

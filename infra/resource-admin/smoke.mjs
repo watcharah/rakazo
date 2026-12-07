@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-const origin = "http://127.0.0.1:5184";
+const origin = new URL(process.argv[2] ?? "http://127.0.0.1:5184").origin;
 const password = (
   await readFile(new URL("./.local/admin-password", import.meta.url), "utf8")
 ).trim();

@@ -44,8 +44,8 @@ export function adminHandler(
   secure = false,
 ) {
   const listeners = new Set<ServerResponse>();
-  const cookie = (value: string, age: number) =>
-    `resource_admin=${value}; Path=/admin/api; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? "; Secure" : ""}`;
+  const cookie = (value: string, age: number, secureCookie: boolean) =>
+    `resource_admin=${value}; Path=/admin/api; HttpOnly; SameSite=Strict; Max-Age=${age}${secureCookie ? "; Secure" : ""}`;
   return async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader("x-content-type-options", "nosniff");
     res.setHeader("referrer-policy", "no-referrer");
@@ -57,11 +57,16 @@ export function adminHandler(
     };
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
+      // Keep the loopback-only port usable while the public proxy requires HTTPS.
+      const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(
+        req.headers.host ?? "",
+      );
+      const secureCookie = secure && !loopback;
       if (url.pathname === "/health" && req.method === "GET") return send(200, { ok: true });
       if (url.pathname.startsWith("/admin/api/")) {
         if (
           req.method !== "GET" &&
-          req.headers.origin !== `${secure ? "https" : "http"}://${req.headers.host}`
+          req.headers.origin !== `${secureCookie ? "https" : "http"}://${req.headers.host}`
         ) {
           throw new ClientError("FORBIDDEN", "เปิดหน้านี้จากเว็บแอดมินแล้วลองอีกครั้ง");
         }
@@ -73,14 +78,14 @@ export function adminHandler(
               "UNAUTHORIZED",
               "รหัสผ่านไม่ถูกต้อง หรือพยายามบ่อยเกินไป รอหนึ่งนาทีแล้วลองอีกครั้ง",
             );
-          res.setHeader("set-cookie", cookie(token, 28800));
+          res.setHeader("set-cookie", cookie(token, 28800, secureCookie));
           return send(200, { ok: true });
         }
         const expiry = auth.expires(req.headers.cookie);
         if (!expiry) throw new ClientError("UNAUTHORIZED", "กรุณาเข้าสู่ระบบ");
         if (url.pathname === "/admin/api/logout" && req.method === "POST") {
           auth.logout();
-          res.setHeader("set-cookie", cookie("", 0));
+          res.setHeader("set-cookie", cookie("", 0, secureCookie));
           for (const listener of listeners) listener.end();
           return send(200, { ok: true });
         }
@@ -122,10 +127,11 @@ export function adminHandler(
         res.writeHead(302, { location: "/admin" });
         return res.end();
       }
-      const asset = url.pathname.startsWith("/assets/");
-      if (!asset && url.pathname !== "/admin") return send(404, { error: "ไม่พบหน้านี้" });
+      const asset = url.pathname.startsWith("/admin/assets/");
+      if (!asset && url.pathname !== "/admin" && url.pathname !== "/admin/")
+        return send(404, { error: "ไม่พบหน้านี้" });
       const path = asset
-        ? resolve(publicDir, `.${decodeURIComponent(url.pathname)}`)
+        ? resolve(publicDir, `.${decodeURIComponent(url.pathname.slice("/admin".length))}`)
         : resolve(publicDir, "index.html");
       if (!path.startsWith(`${resolve(publicDir)}/`)) return send(404, { error: "ไม่พบหน้านี้" });
       const content = await readFile(path);

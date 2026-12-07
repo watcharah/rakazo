@@ -40,6 +40,33 @@ node infra/resource-admin/run.mjs down
 พอร์ตนี้เป็น HTTP สำหรับ localhost; หากจะให้เข้าจากภายนอก ต้องวาง HTTPS reverse proxy
 และตั้ง `ADMIN_SECURE_COOKIE=true` ก่อน
 
+## HTTPS on the existing web origin
+
+ไฟล์ของแอดมินใช้ `/admin/assets/` เพื่ออยู่ร่วมกับไฟล์ของเว็บหลักได้
+สำหรับเว็บหลักที่รันด้วย `vite preview` ให้เพิ่ม `compose.web-proxy.yml` เป็น override
+ในคำสั่ง Compose เดิมของเว็บ โดยตั้ง `RESOURCE_ADMIN_DIRECTORY` เป็น absolute path
+ของโฟลเดอร์นี้ แล้วอัปเดตเฉพาะ service `web` ด้วย `up -d --no-deps --no-build web`
+ตัว proxy รักษา API routes เดิม และส่งเฉพาะ `/admin`, `/admin/`, `/admin/api/`
+และ `/admin/assets/` ไปยัง `resource-admin:3184` โดยเก็บ Host เดิมไว้
+
+ให้ `resource-admin` เข้าถึง network ของเว็บหลักผ่านไฟล์ `.local/https.json`:
+
+```json
+{ "network": "rakazo_app" }
+```
+
+คำสั่ง `run.mjs` จะอ่านไฟล์นี้และเพิ่ม `compose.https.yml` ให้อัตโนมัติ
+ต้องใช้ network ที่มีอยู่แล้วและเป็น network เดียวกับ service `web`
+โหมดนี้บังคับ HTTPS Origin และ Secure cookie สำหรับโดเมนภายนอก
+ส่วนพอร์ต loopback ยังใช้ HTTP ได้ตามเดิม ไม่เปิด engine API ออกสู่ network ของเว็บ
+ไม่ต้องนำ hostname จริงหรือข้อมูล tunnel เข้า Git
+
+ทดสอบผ่านโดเมน HTTPS ของคุณได้ด้วย:
+
+```sh
+node infra/resource-admin/smoke.mjs https://app.example.com
+```
+
 ## Development
 
 ```sh
