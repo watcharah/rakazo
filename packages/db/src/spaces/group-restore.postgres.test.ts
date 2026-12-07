@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRepos } from "../bots/bot-repository.js";
 import { ComputerLimitError } from "../computers/computers.js";
 import type { PrismaClient } from "../database/client.js";
@@ -20,14 +20,15 @@ describePostgres("archived groups and their bots (PostgreSQL)", () => {
   let actor: { userId: string; spaceId: string; email: string; isDeploymentOwner: boolean };
   let computers = 0;
 
-  /** A bot on a computer of its own, so each live one counts toward the computer quota. */
-  async function bot(name: string) {
+  /** Dedicated fixtures represent computers created before the one-computer limit. */
+  async function bot(name: string, dedicated = false) {
     const created = await createRepos(prisma).createBot(actor, {
       name,
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
+    if (!dedicated) return created;
     computers += 1;
     const system = asSystem(prisma);
     const computer = await system.computer.create({
@@ -68,10 +69,6 @@ describePostgres("archived groups and their bots (PostgreSQL)", () => {
       provisionMessagingIdentity(prisma, { provider, address }),
     );
     actor = { ...owner, email: "groups@example.test", isDeploymentOwner: false };
-  });
-
-  afterEach(() => {
-    delete process.env.SANDBOX_MAX_COMPUTERS_PER_USER;
   });
 
   afterAll(async () => {
@@ -125,12 +122,11 @@ describePostgres("archived groups and their bots (PostgreSQL)", () => {
         data: { archivedAt: new Date() },
       });
       const live = await bot("Cy");
-      const [dee, eve] = [await bot("Dee"), await bot("Eve")];
+      const [dee, eve] = [await bot("Dee"), await bot("Eve", true)];
       const pair = await groups.createGroup(actor, { name: "Pair", botIds: [dee.id, eve.id] });
       await groups.archiveGroup(actor, pair.id);
       await archive([dee.id, eve.id]);
-      // Cy uses one computer; Dee would take the second and Eve has no room left.
-      process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "2";
+      // Dee shares Cy's computer; Eve would reactivate a second computer.
 
       await expect(groups.restoreGroup(actor, pair.id)).rejects.toBeInstanceOf(ComputerLimitError);
       expect(await archivedAt([dee.id, eve.id])).toEqual([true, true]);
@@ -139,7 +135,13 @@ describePostgres("archived groups and their bots (PostgreSQL)", () => {
       ).not.toBeNull();
       expect(await archivedAt([live.id])).toEqual([false]);
 
-      process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "3";
+      await asSystem(prisma).bot.update({
+        where: { id: eve.id },
+        data: {
+          computerId: (await asSystem(prisma).bot.findUniqueOrThrow({ where: { id: live.id } }))
+            .computerId,
+        },
+      });
       await groups.restoreGroup(actor, pair.id);
       expect(await archivedAt([dee.id, eve.id])).toEqual([false, false]);
     }));

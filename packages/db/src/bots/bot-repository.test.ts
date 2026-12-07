@@ -678,6 +678,7 @@ describe("createRepos.createBot computer", () => {
         findFirstOrThrow: vi.fn(async () => ({ ...baseBot, computer })),
       },
       computer: {
+        count: vi.fn(async () => 0),
         findUnique: vi.fn(async () => null),
         upsert: vi.fn(async (args: { create: { scope: string; scopeKey: string } }) => {
           upserts.push(args.create.scopeKey);

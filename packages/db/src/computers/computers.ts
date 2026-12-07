@@ -127,25 +127,7 @@ type RestoreTx = ComputerTx & Pick<Prisma.TransactionClient, "bot">;
 type RestoreClient = ComputerClient & Pick<PrismaClient, "bot">;
 type ExecutionLeaseDb = Pick<PrismaClient, "computerExecutionLease">;
 
-/**
- * Per-user ceiling on Computer records that still back a live bot, or 0 when unset.
- *
- * Each Computer row becomes a sandbox container once provisioned, so an unbounded
- * record count means an unbounded container fleet for one user. A team computer is
- * one row per space and user, shared by that user's bots there, and counts once, not per bot.
- */
-export function resolveMaxComputersPerUser(
-  value = process.env.SANDBOX_MAX_COMPUTERS_PER_USER,
-): number {
-  if (value === undefined || value.trim() === "" || value.trim() === "0") return 0;
-  const limit = Number(value);
-  if (!Number.isSafeInteger(limit) || limit < 1) {
-    throw new Error(
-      "SANDBOX_MAX_COMPUTERS_PER_USER must be a positive integer, or 0 for no configured cap",
-    );
-  }
-  return limit;
-}
+const MAX_COMPUTERS_PER_USER = 1;
 
 /** The computer a new bot gets when its request names none: COMPUTER_DEFAULT_MODE, else Team. */
 export function resolveDefaultComputerMode(
@@ -223,10 +205,9 @@ async function lockUserForComputerQuota(
  */
 export async function assertComputerQuotaForRestore(
   prisma: ComputerDb,
-  input: { userId: string; computerId: string },
+  input: { userId: string; computerId: string; excludeBotId?: string },
 ): Promise<void> {
-  const limit = resolveMaxComputersPerUser();
-  if (limit <= 0) return;
+  const limit = MAX_COMPUTERS_PER_USER;
   // If another live bot already references this row (a team computer shared
   // by the user's bots in the space), restoring this bot adds nothing to the count.
   const alreadyLive = await prisma.computer.count({
@@ -236,7 +217,7 @@ export async function assertComputerQuotaForRestore(
     },
   });
   if (alreadyLive > 0) return;
-  const inUse = await countInUseComputersForUser(prisma, input.userId);
+  const inUse = await countInUseComputersForUser(prisma, input.userId, input.excludeBotId);
   if (inUse >= limit) throw new ComputerLimitError(limit);
 }
 
@@ -251,22 +232,14 @@ export async function restoreBotUnderComputerQuota(
   prisma: RestoreClient,
   input: { userId: string; botId: string; computerId: string },
 ): Promise<void> {
-  const limit = resolveMaxComputersPerUser();
-
   async function restore(tx: RestoreTx) {
-    if (limit > 0) {
-      await lockUserForComputerQuota(tx, input.userId);
-      await assertComputerQuotaForRestore(tx, input);
-    }
+    await lockUserForComputerQuota(tx, input.userId);
+    await assertComputerQuotaForRestore(tx, input);
     await tx.bot.update({ where: { id: input.botId }, data: { archivedAt: null } });
   }
 
   if (isTransactionClient(prisma)) {
     return restore(prisma);
-  }
-  if (limit <= 0) {
-    await prisma.bot.update({ where: { id: input.botId }, data: { archivedAt: null } });
-    return;
   }
   if (typeof prisma.$transaction === "function") {
     return withTransactionRetry(() => prisma.$transaction!((tx) => restore(tx)));
@@ -347,14 +320,18 @@ async function ensureComputerRecordWithQuota(
   scopeKey: string,
 ) {
   await lockUserForComputerQuota(tx, input.userId);
-  // Only a new row consumes quota: the upsert below reuses the user's team
-  // computer on every bot they create in that space, and reusing it with the count
-  // already at the cap would wrongly refuse a second bot on a shared computer.
+  // Reusing a live computer adds no quota; an archived-only computer needs a slot.
   const existing = await tx.computer.findUnique({
     where: { scopeKey },
     select: { id: true },
   });
-  if (!existing) {
+  if (existing) {
+    await assertComputerQuotaForRestore(tx, {
+      userId: input.userId,
+      computerId: existing.id,
+      excludeBotId: input.botId,
+    });
+  } else {
     // When setBotComputer switches computers, this bot's current reference leaves
     // the live set when the link commits, so exclude it or a transaction ending
     // with exactly one active computer is refused at cap 1. createBot links the
@@ -381,11 +358,10 @@ export async function ensureComputerRecord(
     kind: string;
   },
 ) {
-  const limit = resolveMaxComputersPerUser();
+  const limit = MAX_COMPUTERS_PER_USER;
   const scopeKey = computerScopeKey(input);
-  if (limit <= 0) return upsertComputerRecord(prisma, input, scopeKey);
 
-  // Cap is set: hold a per-user advisory lock across find + count + create so
+  // Hold a per-user advisory lock across find + count + create so
   // concurrent creates for different spaces cannot both pass the check.
   if (isTransactionClient(prisma)) {
     return ensureComputerRecordWithQuota(prisma, input, limit, scopeKey);

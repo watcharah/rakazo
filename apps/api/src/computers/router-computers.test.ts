@@ -14,14 +14,10 @@ import {
 import type { Actor } from "@rakazo/contracts";
 import { openScreenCapability } from "@rakazo/core/node/screen-capability";
 import type { PrismaClient } from "@rakazo/db";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, createRouter, handle } from "../router-test-support.js";
 import { handleRpcError } from "../rpc-errors.js";
-
-afterEach(() => {
-  delete process.env.SANDBOX_MAX_COMPUTERS_PER_USER;
-});
 
 describe("computer screen url", () => {
   const actor = {
@@ -1095,7 +1091,6 @@ describe("bot restore computer quota", () => {
   }
 
   it("archives, creates, then restores is refused when the restore would exceed the cap", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const { prisma, call } = fixture({ archivedAt: new Date() }, 1);
     const response = await call();
     expect(response.status).toBe(400);
@@ -1103,7 +1098,6 @@ describe("bot restore computer quota", () => {
   });
 
   it("restores normally when the user is below the cap or the computer is already live", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const { prisma, call } = fixture({ archivedAt: new Date() }, 0);
     const response = await call();
     expect(response.status).toBe(200);
@@ -1111,12 +1105,5 @@ describe("bot restore computer quota", () => {
       where: { id: "bot-archived" },
       data: { archivedAt: null },
     });
-  });
-
-  it("does not enforce anything when the cap is unset", async () => {
-    const { prisma, call } = fixture({ archivedAt: new Date() }, 99);
-    const response = await call();
-    expect(response.status).toBe(200);
-    expect(prisma.bot.update).toHaveBeenCalledOnce();
   });
 });

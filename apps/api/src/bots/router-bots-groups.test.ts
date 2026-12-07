@@ -3,7 +3,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { screenLeaseIdForRun } from "@rakazo/adapters";
 import type { Actor, Bot } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { botIntroPrompt } from "../router.js";
 import type { RouterHandler } from "../router-test-support.js";
@@ -15,10 +15,6 @@ import {
   withModelRoles,
 } from "../router-test-support.js";
 import { handleRpcError } from "../rpc-errors.js";
-
-afterEach(() => {
-  delete process.env.SANDBOX_MAX_COMPUTERS_PER_USER;
-});
 
 describe("bot intro run", () => {
   const actor = {
@@ -253,7 +249,6 @@ describe("group restore with archived bots", () => {
   });
 
   it("refuses with the quota error and restores nothing when a bot's computer has no room", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const { tx, call } = fixture([{ id: "bot-a", computerId: "computer-a" }], 1);
     const response = await call();
     expect(response.status).toBe(400);

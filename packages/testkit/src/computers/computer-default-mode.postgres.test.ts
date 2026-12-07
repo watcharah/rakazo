@@ -68,11 +68,16 @@ describe.skipIf(!hasDb)("COMPUTER_DEFAULT_MODE for new bots", () => {
       })
     ).computer;
 
-  it("gives a bot a Team computer when nothing is configured", async () => {
+  it("shares one Team computer across ten bots when nothing is configured", async () => {
     const cookie = await signup(app, `default-team-${Date.now()}@rakazo.test`);
     const bot = await create(cookie, "Shared");
     expect(bot.computerMode).toBe("team");
-    expect((await computerOf(bot.id))?.scope).toBe("team");
+    const computer = await computerOf(bot.id);
+    expect(computer?.scope).toBe("team");
+    for (let index = 1; index < 10; index++) {
+      const teammate = await create(cookie, `Shared ${index}`);
+      expect((await computerOf(teammate.id))?.id).toBe(computer?.id);
+    }
   });
 
   it("follows the deployment default, and an explicit choice still wins", async () => {
@@ -80,14 +85,13 @@ describe.skipIf(!hasDb)("COMPUTER_DEFAULT_MODE for new bots", () => {
     process.env.COMPUTER_DEFAULT_MODE = "dedicated";
 
     const first = await create(cookie, "Private one");
-    const second = await create(cookie, "Private two");
+    await expect(create(cookie, "Private two")).rejects.toThrow("bots/create 400");
     expect(first.computerMode).toBe("dedicated");
     const firstComputer = await computerOf(first.id);
-    const secondComputer = await computerOf(second.id);
     expect(firstComputer?.scope).toBe("dedicated");
-    expect(secondComputer?.id).not.toBe(firstComputer?.id);
 
-    const explicit = await create(cookie, "Shared anyway", "team");
+    const teamCookie = await signup(app, `explicit-team-${Date.now()}@rakazo.test`);
+    const explicit = await create(teamCookie, "Shared anyway", "team");
     expect(explicit.computerMode).toBe("team");
     expect((await computerOf(explicit.id))?.scope).toBe("team");
   });
@@ -97,7 +101,7 @@ describe.skipIf(!hasDb)("COMPUTER_DEFAULT_MODE for new bots", () => {
     const before = await create(cookie, "Before");
     const beforeComputer = await computerOf(before.id);
     process.env.COMPUTER_DEFAULT_MODE = "dedicated";
-    await create(cookie, "After");
+    await create(cookie, "After", "team");
     expect((await computerOf(before.id))?.id).toBe(beforeComputer?.id);
     const listed = await rpc<Bot[]>(app, cookie, "bots/list");
     expect(listed.find((bot) => bot.id === before.id)?.computerMode).toBe("team");

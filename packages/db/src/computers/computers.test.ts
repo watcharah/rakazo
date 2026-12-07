@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import {
   assertComputerQuotaForRestore,
@@ -7,17 +7,18 @@ import {
   computerScopeKey,
   ensureComputerRecord,
   newComputerKind,
-  resolveMaxComputersPerUser,
   restoreBotUnderComputerQuota,
 } from "./computers.js";
 
-function fakePrisma(count = 0, existing = false) {
+function fakePrisma(count = 0, existing = false, alreadyLive = Number(existing)) {
   return {
     // Looks like a TransactionClient: $queryRaw present, no $transaction.
     $queryRaw: vi.fn(async () => [{ lock: "1" }]),
     computer: {
       findUnique: vi.fn(async () => (existing ? { id: "existing" } : null)),
-      count: vi.fn(async () => count),
+      count: vi.fn(async (args: { where: { id?: string } }) =>
+        args.where.id ? alreadyLive : count,
+      ),
       upsert: vi.fn(async (args) => args.update as object),
     },
   } as unknown as PrismaClient;
@@ -103,18 +104,23 @@ function fakeSerializingPrisma(initialInUse = 0) {
             const row = rows.get(args.where.scopeKey);
             return row ? { id: row.id } : null;
           }),
-          count: vi.fn(async (args: { where: { bots?: { some?: { id?: { not?: string } } } } }) => {
-            const excludeBot = args.where.bots?.some?.id?.not;
-            let used = 0;
-            for (const bots of refs.values()) {
-              if (excludeBot) {
-                if ([...bots].some((bot) => bot !== excludeBot)) used += 1;
-              } else if (bots.size > 0) {
-                used += 1;
+          count: vi.fn(
+            async (args: {
+              where: { id?: string; bots?: { some?: { id?: { not?: string } } } };
+            }) => {
+              const excludeBot = args.where.bots?.some?.id?.not;
+              let used = 0;
+              for (const [key, bots] of refs) {
+                if (args.where.id && rows.get(key)?.id !== args.where.id) continue;
+                if (excludeBot) {
+                  if ([...bots].some((bot) => bot !== excludeBot)) used += 1;
+                } else if (bots.size > 0) {
+                  used += 1;
+                }
               }
-            }
-            return used;
-          }),
+              return used;
+            },
+          ),
           upsert: vi.fn(async (args: { where: { scopeKey: string } }) => {
             const existing = rows.get(args.where.scopeKey);
             if (existing) return existing;
@@ -246,13 +252,6 @@ const baseInput = {
   kind: "docker",
 };
 
-const savedEnv = process.env.SANDBOX_MAX_COMPUTERS_PER_USER;
-afterEach(() => {
-  if (savedEnv === undefined) delete process.env.SANDBOX_MAX_COMPUTERS_PER_USER;
-  else process.env.SANDBOX_MAX_COMPUTERS_PER_USER = savedEnv;
-  vi.restoreAllMocks();
-});
-
 describe("team computer keys", () => {
   const team = { mode: "team" as const, spaceId: "space-1" };
 
@@ -276,7 +275,6 @@ describe("team computer keys", () => {
     const { prisma } = fakeSerializingPrisma(0);
     const ensureTeam = (userId: string) =>
       ensureComputerRecord(prisma, { ...team, userId, kind: "docker" });
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "5";
     const firstBot = await ensureTeam("user-1");
     const secondBot = await ensureTeam("user-1");
     const otherMember = await ensureTeam("user-2");
@@ -285,25 +283,9 @@ describe("team computer keys", () => {
   });
 });
 
-describe("resolveMaxComputersPerUser", () => {
-  it("treats unset, empty, and 0 as no configured cap", () => {
-    expect(resolveMaxComputersPerUser(undefined)).toBe(0);
-    expect(resolveMaxComputersPerUser("")).toBe(0);
-    expect(resolveMaxComputersPerUser("0")).toBe(0);
-    expect(resolveMaxComputersPerUser("  ")).toBe(0);
-  });
-
-  it("accepts positive integers and rejects anything else", () => {
-    expect(resolveMaxComputersPerUser("3")).toBe(3);
-    for (const value of ["-1", "1.5", "not-a-number"])
-      expect(() => resolveMaxComputersPerUser(value)).toThrow(/positive integer/);
-  });
-});
-
 describe("ensureComputerRecord", () => {
   it("enforces the cap for a new computer when the user is at the limit", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "2";
-    const prisma = fakePrisma(2, false);
+    const prisma = fakePrisma(1, false);
     await expect(ensureComputerRecord(prisma, { ...baseInput, botId: "bot-new" })).rejects.toThrow(
       ComputerLimitError,
     );
@@ -313,29 +295,25 @@ describe("ensureComputerRecord", () => {
   });
 
   it("does not count archived-bot computers against the cap", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const prisma = fakePrisma(0, false);
     await ensureComputerRecord(prisma, baseInput);
     expect(prisma.computer.upsert).toHaveBeenCalledOnce();
   });
 
   it("allows a team computer reuse even when the user is at the cap", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const prisma = fakePrisma(1, true);
     await expect(
       ensureComputerRecord(prisma, { ...baseInput, mode: "team" }),
     ).resolves.toBeDefined();
   });
 
-  it("does not enforce anything when the cap is unset", async () => {
-    const prisma = fakePrisma(99, false);
-    await ensureComputerRecord(prisma, baseInput);
-    expect(prisma.computer.upsert).toHaveBeenCalledOnce();
-    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  it("refuses reusing an archived-only computer when another computer is live", async () => {
+    const prisma = fakePrisma(1, true, 0);
+    await expect(ensureComputerRecord(prisma, baseInput)).rejects.toThrow(ComputerLimitError);
+    expect(prisma.computer.upsert).not.toHaveBeenCalled();
   });
 
   it("serializes parallel creates so concurrent callers cannot exceed the cap", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const { prisma, state } = fakeSerializingPrisma(0);
 
     const results = await Promise.allSettled([
@@ -363,7 +341,6 @@ describe("ensureComputerRecord", () => {
   });
 
   it("allows the initial dedicated create at cap 1: the bot's team reference is being re-linked", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const { prisma, state, refs } = fakeSerializingPrisma(0);
     // createBot flow, first bot in a space, dedicated mode:
     // 1. team computer ensured: no bots reference it yet.
@@ -389,8 +366,7 @@ describe("ensureComputerRecord", () => {
     expect(refs.get(`bot:bot-1`)).toBeDefined();
   });
 
-  it("allows team-to-dedicated replacement at cap 1 when the final set is one computer", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
+  it("allows switching to a new computer and back when the final set is one computer", async () => {
     const { prisma, state, refs } = fakeSerializingPrisma(0);
     // Existing bot on a team computer (setBotComputer switching to dedicated).
     const team = await ensureComputerRecord(prisma, {
@@ -408,12 +384,22 @@ describe("ensureComputerRecord", () => {
     await prisma.bot.update({ where: { id: "bot-1" }, data: { computerId: dedicated.id } });
     expect(state.inUse).toBe(1);
     expect(refs.get("team:space-1:user-1")?.size).toBe(0);
+    const original = await ensureComputerRecord(prisma, {
+      mode: "team",
+      spaceId: "space-1",
+      userId: "user-1",
+      botId: "bot-1",
+      kind: "docker",
+    });
+    await prisma.bot.update({ where: { id: "bot-1" }, data: { computerId: original.id } });
+    expect(original.id).toBe(team.id);
+    expect(state.inUse).toBe(1);
+    expect(refs.get("bot:bot-1")?.size).toBe(0);
   });
 });
 
 describe("assertComputerQuotaForRestore", () => {
   it("rejects the archive, create, restore bypass when the user is at the cap", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     // The archived bot's computer has no live bot referencing it (alreadyLive=0)
     // and the user already has 1 in-use computer (the newly created bot's).
     const prisma = fakeRestorePrisma({ alreadyLive: 0, inUse: 1 });
@@ -423,7 +409,6 @@ describe("assertComputerQuotaForRestore", () => {
   });
 
   it("allows the restore when the user is below the cap", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const prisma = fakeRestorePrisma({ alreadyLive: 0, inUse: 0 });
     await expect(
       assertComputerQuotaForRestore(prisma, { userId: "user-1", computerId: "computer-a" }),
@@ -431,7 +416,6 @@ describe("assertComputerQuotaForRestore", () => {
   });
 
   it("allows the restore when another live bot already references the computer", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     // Team computer shared by a still-live bot in the same space: restoring an
     // archived sibling bot adds nothing to the count, so it must not be refused.
     const prisma = fakeRestorePrisma({ alreadyLive: 1, inUse: 1 });
@@ -439,18 +423,10 @@ describe("assertComputerQuotaForRestore", () => {
       assertComputerQuotaForRestore(prisma, { userId: "user-1", computerId: "team-computer" }),
     ).resolves.toBeUndefined();
   });
-
-  it("does not enforce anything when the cap is unset", async () => {
-    const prisma = fakeRestorePrisma({ alreadyLive: 0, inUse: 99 });
-    await expect(
-      assertComputerQuotaForRestore(prisma, { userId: "user-1", computerId: "computer-a" }),
-    ).resolves.toBeUndefined();
-  });
 });
 
 describe("restoreBotUnderComputerQuota", () => {
   it("serializes overlapping restores so only one can take the last quota slot", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const { prisma, inUse } = fakeSerializingRestorePrisma([
       { id: "computer-a", archivedBots: ["bot-a"] },
       { id: "computer-b", archivedBots: ["bot-b"] },
@@ -481,7 +457,6 @@ describe("restoreBotUnderComputerQuota", () => {
   });
 
   it("unarchives under the lock when the user is below the cap", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
     const { prisma, inUse } = fakeSerializingRestorePrisma([
       { id: "computer-a", archivedBots: ["bot-a"] },
     ]);

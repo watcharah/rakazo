@@ -45,5 +45,3 @@ services:
       # The published release the image builds from; pin a vX.Y.Z tag to hold a version.
       - key: RAKAZO_IMAGE_TAG
         value: latest
-      - key: SANDBOX_MAX_COMPUTERS_PER_USER
-        value: "3"
