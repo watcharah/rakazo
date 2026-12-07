@@ -194,6 +194,10 @@ msgid "ปิด"
 msgstr "ปิด"
 
 #: src/pages/AdminResourcesPage.tsx
+msgid "ปิดเมนู"
+msgstr "ปิดเมนู"
+
+#: src/pages/AdminResourcesPage.tsx
 msgid "เปลี่ยนเป็นธีมมืด"
 msgstr "เปลี่ยนเป็นธีมมืด"
 
@@ -222,6 +226,10 @@ msgstr "เปิด"
 #: src/pages/AdminResourcesPage.tsx
 msgid "เปิด {0}"
 msgstr "เปิด {0}"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เปิดเมนู"
+msgstr "เปิดเมนู"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "แผนก"
@@ -254,6 +262,10 @@ msgstr "ภาพรวม"
 #: src/pages/AdminResourcesPage.tsx
 msgid "ภาพรวมทรัพยากร"
 msgstr "ภาพรวมทรัพยากร"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เมนูผู้ดูแลระบบ"
+msgstr "เมนูผู้ดูแลระบบ"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ไม่พบเครื่องที่ค้นหา"

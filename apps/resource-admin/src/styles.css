@@ -45,6 +45,14 @@
     border-right: 1px solid var(--border);
     background: var(--sidebar);
   }
+  .admin-drawer-sidebar {
+    position: static;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    border: 0;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
   .admin-nav {
     display: flex;
     align-items: center;
@@ -126,36 +134,6 @@
   @media (max-width: 1000px) {
     .admin-shell {
       display: block;
-    }
-    .admin-sidebar {
-      position: static;
-      height: auto;
-      border-right: 0;
-      border-bottom: 1px solid var(--border);
-      gap: 12px;
-      padding: 16px;
-    }
-    .admin-sidebar > div:nth-child(2),
-    .admin-sidebar nav > p,
-    .admin-sidebar > div:last-child > div {
-      display: none;
-    }
-    .admin-sidebar nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .admin-sidebar nav > a {
-      margin: 0;
-    }
-    .admin-sidebar > div:last-child {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .admin-sidebar > div:last-child > button {
-      width: auto;
-      margin: 0;
     }
   }
   @media (max-width: 700px) {

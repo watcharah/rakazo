@@ -28,6 +28,11 @@ import {
   Input,
   OptionSelect,
   SectionHeading,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
 } from "@rakazo/ui-web";
 import { toast } from "@rakazo/ui-web/components/ui/sonner";
 import {
@@ -42,6 +47,7 @@ import {
   LoaderCircle,
   LogOut,
   MemoryStick,
+  Menu,
   Moon,
   Pause,
   Play,
@@ -52,6 +58,7 @@ import {
   ShieldCheck,
   Sun,
   Trash2,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api.js";
@@ -77,12 +84,14 @@ export function AdminResourcesPage() {
   const [pending, setPending] = useState<string | null>(null);
   const [dark, setDark] = useState(document.documentElement.dataset.theme === "dark");
   const loadSequence = useRef(0);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   function signedOut() {
     loadSequence.current++;
     setSession("out");
     setSnapshot(null);
     setEditor(null);
+    setMenuOpen(false);
   }
 
   async function load() {
@@ -99,6 +108,7 @@ export function AdminResourcesPage() {
       if (cause instanceof ApiError && cause.status === 401) {
         setSession("out");
         setSnapshot(null);
+        setMenuOpen(false);
       } else {
         setError(cause instanceof Error ? cause.message : t`เชื่อมต่อไม่สำเร็จ`);
         setSession("in");
@@ -107,6 +117,15 @@ export function AdminResourcesPage() {
       if (sequence === loadSequence.current) setLoading(false);
     }
   }
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1001px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMenuOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -132,7 +151,10 @@ export function AdminResourcesPage() {
   useEffect(() => {
     const change = () => {
       const hash = window.location.hash;
-      if (["#overview", "#resources", "#password"].includes(hash)) setView(hash.slice(1));
+      if (["#overview", "#resources", "#password"].includes(hash)) {
+        setView(hash.slice(1));
+        setMenuOpen(false);
+      }
     };
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
@@ -187,6 +209,97 @@ export function AdminResourcesPage() {
     { key: "password", label: t`เปลี่ยนรหัสผ่าน`, Icon: KeyRound },
   ];
 
+  const sidebarContent = (
+    <>
+      <div className="flex items-center gap-3 px-2 py-3">
+        <div className="grid size-11 place-items-center rounded-xl bg-primary text-primary-foreground">
+          <ShieldCheck className="size-6" />
+        </div>
+        <div>
+          <div className="flex items-center gap-2 font-semibold text-heading3">
+            Rakazo <Badge variant="secondary">ADMIN</Badge>
+          </div>
+          <p className="mt-1 text-body-sm text-muted-foreground">
+            <Trans>ศูนย์จัดการทรัพยากร</Trans>
+          </p>
+        </div>
+      </div>
+      <div className="rounded-xl border border-border bg-muted/40 p-3">
+        <p className="text-label text-muted-foreground">
+          <Trans>พื้นที่ทำงาน</Trans>
+        </p>
+        <div className="mt-2 flex items-center justify-between font-medium">
+          <Trans>ระบบแอดมินแยกชุด</Trans>
+          <ShieldCheck className="size-4" />
+        </div>
+      </div>
+      <nav aria-label={t`ศูนย์ผู้ดูแล`} className="space-y-2">
+        <p className="px-3 pt-4 pb-2 text-label text-muted-foreground">
+          <Trans>ศูนย์ผู้ดูแลระบบ</Trans>
+        </p>
+        {nav.map(({ key, label, Icon }) => (
+          <a
+            key={key}
+            href={`#${key}`}
+            onClick={() => setMenuOpen(false)}
+            aria-current={view === key ? "page" : undefined}
+            className={`admin-nav ${view === key ? "bg-accent text-foreground font-medium" : "text-muted-foreground"}`}
+          >
+            <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            {label}
+            {view === key && <ChevronRight className="ml-auto size-4" aria-hidden="true" />}
+          </a>
+        ))}
+      </nav>
+      <div className="mt-auto space-y-3">
+        <div className="rounded-xl border border-border p-3 text-body-sm">
+          <div className="flex items-center justify-between">
+            <span>Docker Engine</span>
+            <span className={error ? "text-muted-foreground" : "text-foreground"}>
+              {error ? t`ไม่พร้อมใช้งาน` : t`เชื่อมต่อแล้ว`}
+            </span>
+          </div>
+          <div className="mt-2 flex items-center justify-between text-muted-foreground">
+            <span>
+              <Trans>การอัปเดต</Trans>
+            </span>
+            <span>
+              <Trans>อัตโนมัติ</Trans>
+            </span>
+          </div>
+        </div>
+        <Button
+          variant="secondary"
+          className="w-full justify-start"
+          onClick={() => {
+            const next = !dark;
+            setDark(next);
+            document.documentElement.dataset.theme = next ? "dark" : "light";
+            localStorage.setItem("resource-admin-theme", next ? "dark" : "light");
+          }}
+        >
+          {dark ? <Sun /> : <Moon />}
+          {dark ? t`เปลี่ยนเป็นธีมสว่าง` : t`เปลี่ยนเป็นธีมมืด`}
+        </Button>
+        <Button
+          variant="ghost"
+          className="w-full justify-start"
+          onClick={async () => {
+            try {
+              await api("logout", {});
+              signedOut();
+            } catch {
+              toast.error(t`ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง`);
+            }
+          }}
+        >
+          <LogOut />
+          <Trans>ออกจากระบบ</Trans>
+        </Button>
+      </div>
+    </>
+  );
+
   return (
     <div className="admin-shell">
       <a
@@ -195,96 +308,48 @@ export function AdminResourcesPage() {
       >
         <Trans>ข้ามไปเนื้อหา</Trans>
       </a>
-      <aside className="admin-sidebar">
-        <div className="flex items-center gap-3 px-2 py-3">
-          <div className="grid size-11 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <ShieldCheck className="size-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 font-semibold text-heading3">
-              Rakazo <Badge variant="secondary">ADMIN</Badge>
-            </div>
-            <p className="mt-1 text-body-sm text-muted-foreground">
-              <Trans>ศูนย์จัดการทรัพยากร</Trans>
-            </p>
-          </div>
-        </div>
-        <div className="rounded-xl border border-border bg-muted/40 p-3">
-          <p className="text-label text-muted-foreground">
-            <Trans>พื้นที่ทำงาน</Trans>
-          </p>
-          <div className="mt-2 flex items-center justify-between font-medium">
-            <Trans>ระบบแอดมินแยกชุด</Trans>
-            <ShieldCheck className="size-4" />
-          </div>
-        </div>
-        <nav aria-label={t`ศูนย์ผู้ดูแล`} className="space-y-2">
-          <p className="px-3 pt-4 pb-2 text-label text-muted-foreground">
-            <Trans>ศูนย์ผู้ดูแลระบบ</Trans>
-          </p>
-          {nav.map(({ key, label, Icon }) => (
-            <a
-              key={key}
-              href={`#${key}`}
-              aria-current={view === key ? "page" : undefined}
-              className={`admin-nav ${view === key ? "bg-accent text-foreground font-medium" : "text-muted-foreground"}`}
-            >
-              <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
-              {label}
-              {view === key && <ChevronRight className="ml-auto size-4" aria-hidden="true" />}
-            </a>
-          ))}
-        </nav>
-        <div className="mt-auto space-y-3">
-          <div className="rounded-xl border border-border p-3 text-body-sm">
-            <div className="flex items-center justify-between">
-              <span>Docker Engine</span>
-              <span className={error ? "text-muted-foreground" : "text-foreground"}>
-                {error ? t`ไม่พร้อมใช้งาน` : t`เชื่อมต่อแล้ว`}
-              </span>
-            </div>
-            <div className="mt-2 flex items-center justify-between text-muted-foreground">
-              <span>
-                <Trans>การอัปเดต</Trans>
-              </span>
-              <span>
-                <Trans>อัตโนมัติ</Trans>
-              </span>
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            className="w-full justify-start max-[1000px]:w-auto"
-            onClick={() => {
-              const next = !dark;
-              setDark(next);
-              document.documentElement.dataset.theme = next ? "dark" : "light";
-              localStorage.setItem("resource-admin-theme", next ? "dark" : "light");
-            }}
-          >
-            {dark ? <Sun /> : <Moon />}
-            {dark ? t`เปลี่ยนเป็นธีมสว่าง` : t`เปลี่ยนเป็นธีมมืด`}
-          </Button>
-          <Button
-            variant="ghost"
-            className="w-full justify-start max-[1000px]:w-auto"
-            onClick={async () => {
-              try {
-                await api("logout", {});
-                signedOut();
-              } catch {
-                toast.error(t`ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง`);
-              }
-            }}
-          >
-            <LogOut />
-            <Trans>ออกจากระบบ</Trans>
-          </Button>
-        </div>
-      </aside>
+      <aside className="admin-sidebar hidden min-[1001px]:flex">{sidebarContent}</aside>
       <main id="main" className="min-w-0">
         <header className="admin-header">
           <div className="flex min-w-0 items-center gap-4">
+            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+              <SheetTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="xl"
+                    className="hidden aspect-square p-0 max-[1000px]:inline-flex"
+                    aria-label={t`เปิดเมนู`}
+                  />
+                }
+              >
+                <Menu aria-hidden="true" />
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                showCloseButton={false}
+                aria-describedby={undefined}
+                className="gap-0 bg-sidebar data-[side=left]:w-80 max-w-[85vw] data-[side=left]:h-dvh data-[side=left]:data-starting-style:-translate-x-full data-[side=left]:data-ending-style:-translate-x-full data-starting-style:opacity-100 data-ending-style:opacity-100 motion-reduce:transition-none"
+              >
+                <SheetTitle className="sr-only">
+                  <Trans>เมนูผู้ดูแลระบบ</Trans>
+                </SheetTitle>
+                <SheetClose
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="xl"
+                      className="absolute top-3 right-2 z-10 aspect-square p-0"
+                      aria-label={t`ปิดเมนู`}
+                    />
+                  }
+                >
+                  <X aria-hidden="true" />
+                </SheetClose>
+                <div className="admin-sidebar admin-drawer-sidebar">{sidebarContent}</div>
+              </SheetContent>
+            </Sheet>
+
             <div className="hidden size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card sm:flex">
               {view === "password" ? (
                 <KeyRound className="size-5" />
