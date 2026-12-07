@@ -41,7 +41,10 @@ export function initialAuthFlow<C>(mode: AuthMode): AuthFlowState<C> {
   };
 }
 
-export function authFlow<C>(state: AuthFlowState<C>, event: AuthFlowEvent<C>): AuthFlowState<C> {
+export function authFlow<C extends { registrationOpen?: boolean }>(
+  state: AuthFlowState<C>,
+  event: AuthFlowEvent<C>,
+): AuthFlowState<C> {
   switch (event.type) {
     case "load":
       // A code belongs to the server that sent it, so new capabilities start the form over.
@@ -52,13 +55,26 @@ export function authFlow<C>(state: AuthFlowState<C>, event: AuthFlowEvent<C>): A
         capabilities: { status: "loading" },
       };
     case "loaded":
-      return { ...state, capabilities: { status: "ready", value: event.capabilities } };
+      return {
+        ...state,
+        mode:
+          state.mode === "up" &&
+          state.step !== "sent" &&
+          event.capabilities.registrationOpen === false
+            ? "in"
+            : state.mode,
+        capabilities: { status: "ready", value: event.capabilities },
+      };
     case "loadFailed":
       return { ...state, capabilities: { status: "failed" } };
     case "retry":
       return { ...state, attempt: state.attempt + 1 };
     case "switchMode":
-      return state.step === "code" || state.step === "sent"
+      return state.step === "code" ||
+        state.step === "sent" ||
+        (event.mode === "up" &&
+          state.capabilities.status === "ready" &&
+          state.capabilities.value.registrationOpen === false)
         ? state
         : { ...state, mode: event.mode };
     case "chooseEmail":

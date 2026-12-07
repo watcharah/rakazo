@@ -501,3 +501,33 @@ it("offers no demo sign-in on other servers", async () => {
   await render();
   expect(button("Sign in with demo account")).toBeUndefined();
 });
+
+it("hides the signup invitation when registration is closed", async () => {
+  vi.mocked(fetchAuthCapabilities).mockResolvedValue({
+    ...codeCapabilities,
+    registrationOpen: false,
+  });
+  await render();
+  expect(host.querySelector('a[href^="/sign-up"]')).toBeNull();
+  expect(host.textContent).not.toContain("Don’t have an account?");
+});
+
+it.each(["/sign-up", "/sign-up/email"])(
+  "redirects closed registration from %s to sign-in",
+  async (entry) => {
+    vi.mocked(fetchAuthCapabilities).mockResolvedValue({
+      ...codeCapabilities,
+      registrationOpen: false,
+    });
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={[entry]}>
+          <AuthPage mode="up" />
+          <LocationProbe />
+        </MemoryRouter>,
+      ),
+    );
+    expect(host.querySelector('[data-testid="location"]')!.textContent).toBe("/sign-in");
+    expect(host.querySelector('input[name="name"]')).toBeNull();
+  },
+);

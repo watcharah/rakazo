@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AuthFlowEvent, AuthFlowState } from "./auth-flow.js";
 import { authCapabilities, authFlow, initialAuthFlow } from "./auth-flow.js";
 
-type Capabilities = { passwordAuth: boolean };
+type Capabilities = { passwordAuth: boolean; registrationOpen?: boolean };
 
 function run(events: AuthFlowEvent<Capabilities>[], state = initialAuthFlow<Capabilities>("in")) {
   return events.reduce<AuthFlowState<Capabilities>>(authFlow, state);
@@ -48,6 +48,18 @@ describe("authFlow", () => {
       step: "email",
     });
     expect(run([{ type: "codeSent" }, { type: "switchMode", mode: "up" }]).mode).toBe("in");
+  });
+
+  it("returns closed registration to sign-in and refuses switching back to sign-up", () => {
+    const loaded: AuthFlowEvent<Capabilities> = {
+      type: "loaded",
+      capabilities: { passwordAuth: true, registrationOpen: false },
+    };
+    const closed = run([loaded], initialAuthFlow<Capabilities>("up"));
+    expect(closed.mode).toBe("in");
+    expect(run([{ type: "switchMode", mode: "up" }], closed).mode).toBe("in");
+    const sent = run([{ type: "emailSent" }, loaded], initialAuthFlow<Capabilities>("up"));
+    expect(sent).toMatchObject({ mode: "up", step: "sent" });
   });
 
   it("goes back to the form the reset email was sent from, or the start on a new server", () => {
