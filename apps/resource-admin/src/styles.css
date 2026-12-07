@@ -1,0 +1,215 @@
+@import "tailwindcss";
+@import "@rakazo/ui-web/styles.css";
+@source "../../../packages/ui-web/src";
+
+@layer base {
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  * {
+    border-color: var(--border);
+  }
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled),
+  a {
+    cursor: pointer;
+  }
+  a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .admin-shell {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  .admin-sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    height: 100vh;
+    padding: 24px 16px 16px;
+    border-right: 1px solid var(--border);
+    background: var(--sidebar);
+  }
+  .admin-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 12px;
+    border-radius: var(--radius);
+    transition: background 150ms;
+  }
+  .admin-nav:hover {
+    background: var(--accent);
+  }
+  .admin-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    min-height: 108px;
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+  }
+  .admin-content {
+    display: grid;
+    gap: 24px;
+    padding: 28px 32px;
+    max-width: 1800px;
+    margin: 0 auto;
+  }
+  .resource-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .resource-table th {
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+    padding: 14px 20px;
+  }
+  .resource-table th:first-child {
+    width: 32%;
+  }
+  .resource-table th:last-child {
+    width: 216px;
+    text-align: right;
+  }
+  .resource-table td {
+    padding: 23px 20px;
+    border-top: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .resource-table tbody tr:hover {
+    background: color-mix(in srgb, var(--muted) 40%, transparent);
+  }
+  @media (max-width: 1200px) {
+    .admin-shell {
+      grid-template-columns: 224px minmax(0, 1fr);
+    }
+    .admin-header {
+      padding: 24px;
+    }
+    .admin-content {
+      padding: 24px;
+    }
+    .resource-table th,
+    .resource-table td {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+    .resource-table th:first-child {
+      width: 27%;
+    }
+    .resource-table th:last-child {
+      width: 188px;
+    }
+  }
+  @media (max-width: 1000px) {
+    .admin-shell {
+      display: block;
+    }
+    .admin-sidebar {
+      position: static;
+      height: auto;
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      padding: 16px;
+    }
+    .admin-sidebar > div:nth-child(2),
+    .admin-sidebar nav > p,
+    .admin-sidebar > div:last-child > div {
+      display: none;
+    }
+    .admin-sidebar nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .admin-sidebar nav > a {
+      margin: 0;
+    }
+    .admin-sidebar > div:last-child {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .admin-sidebar > div:last-child > button {
+      width: auto;
+      margin: 0;
+    }
+  }
+  @media (max-width: 700px) {
+    .admin-content {
+      padding: 16px;
+      gap: 16px;
+    }
+    .admin-header {
+      padding: 20px 16px;
+      align-items: flex-start;
+    }
+    .resource-table,
+    .resource-table tbody {
+      display: block;
+    }
+    .resource-table thead {
+      display: none;
+    }
+    .resource-table tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .resource-table td {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+    .resource-table td:first-child,
+    .resource-table td:last-child {
+      grid-column: 1 / -1;
+    }
+    .resource-table td:not(:first-child)::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted-foreground);
+      font-size: 12px;
+    }
+    .resource-table td:last-child > div {
+      justify-content: flex-start;
+    }
+    button[data-slot="button"] {
+      min-height: 44px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms;
+      transition-duration: 0.01ms;
+    }
+  }
+}

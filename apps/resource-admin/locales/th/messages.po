@@ -1,0 +1,346 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-07 20:25+0700\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: th\n"
+
+#. placeholder {0}: entries.length
+#: src/pages/AdminResourcesPage.tsx
+msgid "{0} เครื่อง"
+msgstr "{0} เครื่อง"
+
+#. placeholder {0}: resources.length
+#: src/pages/AdminResourcesPage.tsx
+msgid "{0} เครื่องในพื้นที่นี้"
+msgstr "{0} เครื่องในพื้นที่นี้"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "CPU ที่จัดสรรแล้ว"
+msgstr "CPU ที่จัดสรรแล้ว"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "RAM (MB)"
+msgstr "RAM (MB)"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "RAM ทั้งหมดในพื้นที่นี้"
+msgstr "RAM ทั้งหมดในพื้นที่นี้"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "RAM ที่จัดสรร"
+msgstr "RAM ที่จัดสรร"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "RAM ที่จัดสรรแล้ว"
+msgstr "RAM ที่จัดสรรแล้ว"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "RAM สำเร็จรูป"
+msgstr "RAM สำเร็จรูป"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "การจัดสรรตามแผนก"
+msgstr "การจัดสรรตามแผนก"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "การอัปเดต"
+msgstr "การอัปเดต"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "กำลังเข้าสู่ระบบ…"
+msgstr "กำลังเข้าสู่ระบบ…"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "กำลังบันทึก…"
+msgstr "กำลังบันทึก…"
+
+#: src/main.tsx
+#: src/pages/AdminResourcesPage.tsx
+msgid "กำลังโหลด"
+msgstr "กำลังโหลด"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "แก้ไข"
+msgstr "แก้ไข"
+
+#. placeholder {0}: resource.name
+#: src/pages/AdminResourcesPage.tsx
+msgid "แก้ไข {0}"
+msgstr "แก้ไข {0}"
+
+#. placeholder {0}: existing.name
+#: src/pages/AdminResourcesPage.tsx
+msgid "แก้ไขทรัพยากร: {0}"
+msgstr "แก้ไขทรัพยากร: {0}"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ข้อมูลเดิมอาจไม่เป็นปัจจุบัน"
+msgstr "ข้อมูลเดิมอาจไม่เป็นปัจจุบัน"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ข้อมูลในเครื่องจะถูกลบถาวร"
+msgstr "ข้อมูลในเครื่องจะถูกลบถาวร"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ข้ามไปเนื้อหา"
+msgstr "ข้ามไปเนื้อหา"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ขีดจำกัดสำหรับจัดสรร"
+msgstr "ขีดจำกัดสำหรับจัดสรร"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เข้าสู่ระบบ"
+msgstr "เข้าสู่ระบบ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เข้าสู่ระบบจัดการทรัพยากร"
+msgstr "เข้าสู่ระบบจัดการทรัพยากร"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เข้าสู่ระบบไม่สำเร็จ"
+msgstr "เข้าสู่ระบบไม่สำเร็จ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ค้นหาเครื่องหรือแผนก"
+msgstr "ค้นหาเครื่องหรือแผนก"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "คอนเทนเนอร์"
+msgstr "คอนเทนเนอร์"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เครื่อง / แผนก"
+msgstr "เครื่อง / แผนก"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เครื่องทั้งหมด"
+msgstr "เครื่องทั้งหมด"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เครื่องที่เปิดใช้งาน"
+msgstr "เครื่องที่เปิดใช้งาน"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เครื่องในหน้านี้เป็นคอนเทนเนอร์ Docker สำหรับจัดสรรทรัพยากร ไม่ใช่เครื่องเสมือนเต็มระบบ"
+msgstr "เครื่องในหน้านี้เป็นคอนเทนเนอร์ Docker สำหรับจัดสรรทรัพยากร ไม่ใช่เครื่องเสมือนเต็มระบบ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "จัดการ"
+msgstr "จัดการ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "จัดสรร RAM / CPU"
+msgstr "จัดสรร RAM / CPU"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "จัดสรร RAM / CPU เครื่องรายตัว"
+msgstr "จัดสรร RAM / CPU เครื่องรายตัว"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ชื่อเครื่อง"
+msgstr "ชื่อเครื่อง"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เชื่อมต่อไม่สำเร็จ"
+msgstr "เชื่อมต่อไม่สำเร็จ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เชื่อมต่อแล้ว"
+msgstr "เชื่อมต่อแล้ว"
+
+#: src/main.tsx
+msgid "ซ่อนรหัสผ่าน"
+msgstr "ซ่อนรหัสผ่าน"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ทำงานอยู่"
+msgstr "ทำงานอยู่"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ทำรายการไม่สำเร็จ"
+msgstr "ทำรายการไม่สำเร็จ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ทุกแผนก"
+msgstr "ทุกแผนก"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "บันทึก"
+msgstr "บันทึก"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "บันทึกแล้ว"
+msgstr "บันทึกแล้ว"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ปรับทรัพยากรได้ขณะเครื่องทำงาน"
+msgstr "ปรับทรัพยากรได้ขณะเครื่องทำงาน"
+
+#: src/main.tsx
+msgid "ปิด"
+msgstr "ปิด"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เปลี่ยนเป็นธีมมืด"
+msgstr "เปลี่ยนเป็นธีมมืด"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เปลี่ยนเป็นธีมสว่าง"
+msgstr "เปลี่ยนเป็นธีมสว่าง"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เปิด"
+msgstr "เปิด"
+
+#. placeholder {0}: resource.name
+#: src/pages/AdminResourcesPage.tsx
+msgid "เปิด {0}"
+msgstr "เปิด {0}"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "แผนก"
+msgstr "แผนก"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "พิมพ์เพื่อค้นหา…"
+msgstr "พิมพ์เพื่อค้นหา…"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "พื้นที่ทำงาน"
+msgstr "พื้นที่ทำงาน"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เพิ่มคอนเทนเนอร์และกำหนด RAM / CPU สำหรับแผนกของคุณ"
+msgstr "เพิ่มคอนเทนเนอร์และกำหนด RAM / CPU สำหรับแผนกของคุณ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เพิ่มเครื่อง"
+msgstr "เพิ่มเครื่อง"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เพิ่มเครื่องในหน้าจัดสรร RAM / CPU"
+msgstr "เพิ่มเครื่องในหน้าจัดสรร RAM / CPU"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ภาพรวม"
+msgstr "ภาพรวม"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ภาพรวมทรัพยากร"
+msgstr "ภาพรวมทรัพยากร"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ไม่พบเครื่องที่ค้นหา"
+msgstr "ไม่พบเครื่องที่ค้นหา"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ไม่พร้อมใช้งาน"
+msgstr "ไม่พร้อมใช้งาน"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ยกเลิก"
+msgstr "ยกเลิก"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ยังไม่มีทรัพยากร"
+msgstr "ยังไม่มีทรัพยากร"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "รหัสผ่านผู้ดูแล"
+msgstr "รหัสผ่านผู้ดูแล"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ระบบแอดมินแยกชุด"
+msgstr "ระบบแอดมินแยกชุด"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "รีเฟรช"
+msgstr "รีเฟรช"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เริ่มต้นด้วยเครื่องแรก"
+msgstr "เริ่มต้นด้วยเครื่องแรก"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ลบเครื่อง"
+msgstr "ลบเครื่อง"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ลบเครื่อง {name}?"
+msgstr "ลบเครื่อง {name}?"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ลองเปลี่ยนคำค้นหาหรือแผนก"
+msgstr "ลองเปลี่ยนคำค้นหาหรือแผนก"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ศูนย์จัดการทรัพยากร"
+msgstr "ศูนย์จัดการทรัพยากร"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ศูนย์ผู้ดูแล"
+msgstr "ศูนย์ผู้ดูแล"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ศูนย์ผู้ดูแลระบบ"
+msgstr "ศูนย์ผู้ดูแลระบบ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ศูนย์ผู้ดูแลระบบ / ทรัพยากร"
+msgstr "ศูนย์ผู้ดูแลระบบ / ทรัพยากร"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "สถานะ"
+msgstr "สถานะ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "สร้างเครื่อง"
+msgstr "สร้างเครื่อง"
+
+#. placeholder {0}: filtered.length
+#. placeholder {1}: resources.length
+#: src/pages/AdminResourcesPage.tsx
+msgid "แสดง {0} จาก {1} เครื่อง"
+msgstr "แสดง {0} จาก {1} เครื่อง"
+
+#: src/main.tsx
+msgid "แสดงรหัสผ่าน"
+msgstr "แสดงรหัสผ่าน"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "หยุด"
+msgstr "หยุด"
+
+#. placeholder {0}: resource.name
+#: src/pages/AdminResourcesPage.tsx
+msgid "หยุด {0}"
+msgstr "หยุด {0}"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "หยุดเครื่องก่อนลบ"
+msgstr "หยุดเครื่องก่อนลบ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "หยุดอยู่"
+msgstr "หยุดอยู่"
+
+#. placeholder {0}: gb(snapshot.capacity.memoryMb - allocated.memoryMb)
+#: src/pages/AdminResourcesPage.tsx
+msgid "เหลือ {0}"
+msgstr "เหลือ {0}"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ออกจากระบบ"
+msgstr "ออกจากระบบ"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง"
+msgstr "ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "อัตโนมัติ"
+msgstr "อัตโนมัติ"

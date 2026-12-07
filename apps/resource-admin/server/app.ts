@@ -1,0 +1,144 @@
+import { readFile } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { extname, resolve } from "node:path";
+import type { ResourceManager } from "@rakazo/core/resource-admin";
+import { ClientError } from "@rakazo/core/resource-admin";
+import type { AdminAuth } from "./auth.js";
+
+const statuses = {
+  BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  UNPROCESSABLE_CONTENT: 422,
+  TOO_MANY_REQUESTS: 429,
+  SERVICE_UNAVAILABLE: 503,
+};
+const mime: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+};
+
+async function jsonBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 8192) throw new ClientError("BAD_REQUEST", "ข้อมูลยาวเกินไป");
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString());
+  } catch {
+    throw new ClientError("BAD_REQUEST", "ข้อมูลไม่ถูกต้อง");
+  }
+}
+
+export function adminHandler(
+  manager: ResourceManager,
+  auth: AdminAuth,
+  publicDir: string,
+  secure = false,
+) {
+  const listeners = new Set<ServerResponse>();
+  const cookie = (value: string, age: number) =>
+    `resource_admin=${value}; Path=/admin/api; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? "; Secure" : ""}`;
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("referrer-policy", "no-referrer");
+    res.setHeader("x-frame-options", "DENY");
+    res.setHeader("cache-control", "no-store");
+    const send = (status: number, value: unknown) => {
+      res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(value));
+    };
+    try {
+      const url = new URL(req.url ?? "/", "http://localhost");
+      if (url.pathname === "/health" && req.method === "GET") return send(200, { ok: true });
+      if (url.pathname.startsWith("/admin/api/")) {
+        if (
+          req.method !== "GET" &&
+          req.headers.origin !== `${secure ? "https" : "http"}://${req.headers.host}`
+        ) {
+          throw new ClientError("FORBIDDEN", "เปิดหน้านี้จากเว็บแอดมินแล้วลองอีกครั้ง");
+        }
+        if (url.pathname === "/admin/api/login" && req.method === "POST") {
+          const input = (await jsonBody(req)) as { password?: unknown } | null;
+          const token = auth.login(typeof input?.password === "string" ? input.password : "");
+          if (!token)
+            throw new ClientError(
+              "UNAUTHORIZED",
+              "รหัสผ่านไม่ถูกต้อง หรือพยายามบ่อยเกินไป รอหนึ่งนาทีแล้วลองอีกครั้ง",
+            );
+          res.setHeader("set-cookie", cookie(token, 28800));
+          return send(200, { ok: true });
+        }
+        const expiry = auth.expires(req.headers.cookie);
+        if (!expiry) throw new ClientError("UNAUTHORIZED", "กรุณาเข้าสู่ระบบ");
+        if (url.pathname === "/admin/api/logout" && req.method === "POST") {
+          auth.logout();
+          res.setHeader("set-cookie", cookie("", 0));
+          for (const listener of listeners) listener.end();
+          return send(200, { ok: true });
+        }
+        if (url.pathname === "/admin/api/notifications/subscribe" && req.method === "GET") {
+          res.writeHead(200, {
+            "content-type": "text/event-stream",
+            connection: "keep-alive",
+            "x-accel-buffering": "no",
+          });
+          res.write("retry: 3000\n\nevent: resources\ndata: {}\n\n");
+          listeners.add(res);
+          const timeout = setTimeout(() => res.end(), expiry - Date.now());
+          res.on("close", () => {
+            listeners.delete(res);
+            clearTimeout(timeout);
+          });
+          return;
+        }
+        if (url.pathname === "/admin/api/resources" && req.method === "GET")
+          return send(200, await manager.snapshot());
+        const match = /^\/admin\/api\/resources\/(create|resize|start|stop|remove)$/.exec(
+          url.pathname,
+        );
+        if (match && req.method === "POST") {
+          const body = (await jsonBody(req)) as { id?: unknown };
+          const action = match[1] as Parameters<ResourceManager["mutate"]>[0];
+          try {
+            await manager.mutate(action, typeof body?.id === "string" ? body.id : "", body);
+          } finally {
+            // Also refresh after a partial engine failure: its last completed side effect persists.
+            for (const listener of listeners) listener.write("event: resources\ndata: {}\n\n");
+          }
+          return send(200, { ok: true });
+        }
+        throw new ClientError("NOT_FOUND", "ไม่พบหน้านี้");
+      }
+      if (req.method !== "GET") return send(404, { error: "ไม่พบหน้านี้" });
+      if (url.pathname === "/") {
+        res.writeHead(302, { location: "/admin" });
+        return res.end();
+      }
+      const asset = url.pathname.startsWith("/assets/");
+      if (!asset && url.pathname !== "/admin") return send(404, { error: "ไม่พบหน้านี้" });
+      const path = asset
+        ? resolve(publicDir, `.${decodeURIComponent(url.pathname)}`)
+        : resolve(publicDir, "index.html");
+      if (!path.startsWith(`${resolve(publicDir)}/`)) return send(404, { error: "ไม่พบหน้านี้" });
+      const content = await readFile(path);
+      res.setHeader(
+        "content-security-policy",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      );
+      res.writeHead(200, { "content-type": mime[extname(path)] ?? "application/octet-stream" });
+      res.end(content);
+    } catch (error) {
+      if (res.headersSent) return res.end();
+      if (error instanceof ClientError) return send(statuses[error.kind], { error: error.message });
+      send(503, { error: "เชื่อมต่อระบบไม่สำเร็จ กรุณาลองอีกครั้ง" });
+    }
+  };
+}

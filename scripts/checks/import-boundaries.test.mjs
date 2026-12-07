@@ -25,6 +25,7 @@ const SERVER_PACKAGES = [
 ];
 const CLIENT_CODE = [
   "apps/mobile",
+  "apps/resource-admin",
   "apps/web",
   "packages/chat-ui",
   "packages/page-kit",
@@ -36,12 +37,13 @@ const TESTKIT = "packages/testkit";
 const TESTKIT_MAY_IMPORT = ["apps/api", "infra/sandboxes/supervisor"];
 // Code that runs on a server or in a desktop main process, beside the browser code of the same app.
 // Server code may import server packages; browser code may import neither.
-const SERVER_DIRS = ["apps/desktop/src/main", "apps/web/server"];
+const SERVER_DIRS = ["apps/desktop/src/main", "apps/resource-admin/server", "apps/web/server"];
 const BROWSER_CODE = [
   "apps/desktop/src/page-app-renderer",
   "apps/desktop/src/preload",
   "apps/desktop/src/setup-renderer",
   "apps/mobile",
+  "apps/resource-admin/src",
   "apps/web/src",
   "packages/chat-ui",
   "packages/page-kit",
@@ -465,8 +467,10 @@ test("resolves specifiers to packages and reports each rule", () => {
     workspace("apps/web", ["ui-web", "db", "contracts"], {
       devDependencies: { [scoped("core")]: "workspace:*" },
     }),
+    workspace("apps/resource-admin", ["ui-web", "adapters", "core"]),
     workspace("packages/contracts", ["core"]),
     workspace("packages/core", ["contracts", "db"]),
+    workspace("packages/adapters", []),
     workspace("packages/db", ["api"]),
     workspace(TESTKIT, ["api", "web"]),
     workspace("packages/ui-web", ["contracts"]),
@@ -487,6 +491,16 @@ test("resolves specifiers to packages and reports each rule", () => {
       ],
     },
     { file: "apps/web/e2e/seed.spec.ts", specifiers: [scoped("db")] },
+    {
+      file: "apps/resource-admin/src/page.tsx",
+      specifiers: [
+        scoped("ui-web"),
+        scoped("adapters"),
+        scoped("core/node/screen"),
+        "../server/app.js",
+      ],
+    },
+    { file: "apps/resource-admin/server/index.ts", specifiers: [scoped("adapters")] },
     {
       file: "apps/web/src/page.tsx",
       specifiers: ["../server/proxy.js", scoped("core/node/screen"), scoped("core")],
@@ -528,9 +542,12 @@ test("resolves specifiers to packages and reports each rule", () => {
       "relative: packages/testkit/src/index.ts -> ../../../apps/api/src/app.ts",
       "relative: scripts/build.mjs -> ../packages/core/src/index.ts",
       "runtime: apps/desktop/src/preload/preload.cjs -> ../main/ipc.js",
+      "runtime: apps/resource-admin/src/page.tsx -> ../server/app.js",
+      "runtime: apps/resource-admin/src/page.tsx -> @rakazo/core/node/screen",
       "runtime: apps/web/src/page.tsx -> ../server/proxy.js",
       "runtime: apps/web/src/page.tsx -> @rakazo/core/node/screen",
       "server: apps/desktop/src/preload/bridge.cjs -> @rakazo/db",
+      "server: apps/resource-admin/src/page.tsx -> @rakazo/adapters",
       "server: apps/web/src/app.tsx -> @rakazo/db",
       "testkit: apps/api/src/index.ts -> @rakazo/testkit",
       "undeclared: apps/desktop/package.json -> @rakazo/db",
@@ -552,6 +569,7 @@ test("flags a static import of a package that server code loads with import()", 
     source("packages/adapters/src/node.ts", 'await import("node:fs"); import fs from "node:fs";'),
     source("apps/web/src/chart.tsx", 'await import("charts"); import "charts/style.css";'),
     source("apps/web/src/table.tsx", 'import { draw } from "charts";'),
+    source("apps/resource-admin/src/page.tsx", 'import { draw } from "charts";'),
     // A type query loads nothing, so it does not make "pg" a lazily loaded package.
     source("packages/db/src/pool.ts", 'type Pg = typeof import("pg");'),
     source("packages/db/src/database/client.ts", 'import { Pool } from "pg";'),
