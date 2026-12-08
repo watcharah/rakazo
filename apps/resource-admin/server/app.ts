@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, resolve } from "node:path";
-import type { ResourceManager } from "@rakazo/core/resource-admin";
+import type { ResourceBackend } from "@rakazo/core/resource-admin";
 import { ClientError } from "@rakazo/core/resource-admin";
 import type { AdminAuth } from "./auth.js";
 import type { RakazoUsers } from "./users.js";
@@ -39,7 +39,7 @@ async function jsonBody(req: IncomingMessage): Promise<unknown> {
 }
 
 export function adminHandler(
-  manager: ResourceManager,
+  manager: ResourceBackend,
   auth: AdminAuth,
   publicDir: string,
   secure = false,
@@ -115,10 +115,24 @@ export function adminHandler(
           res.write("retry: 3000\n\nevent: resources\ndata: {}\n\nevent: users\ndata: {}\n\n");
           listeners.add(res);
           const timeout = setTimeout(() => res.end(), expiry - Date.now());
+          const abort = new AbortController();
           res.on("close", () => {
+            abort.abort();
             listeners.delete(res);
             clearTimeout(timeout);
           });
+          if (manager.notifications) {
+            try {
+              const body = await manager.notifications(abort.signal);
+              for await (const chunk of body) {
+                if (abort.signal.aborted) break;
+                res.write(chunk);
+              }
+            } catch {
+              // Closing makes EventSource reconnect and catch up through a fresh read.
+              res.end();
+            }
+          }
           return;
         }
         if (url.pathname === "/admin/api/resources" && req.method === "GET")
@@ -141,14 +155,10 @@ export function adminHandler(
             for (const listener of listeners) listener.write("event: users\ndata: {}\n\n");
           }
         }
-        const match = /^\/admin\/api\/resources\/(create|resize|start|stop|remove)$/.exec(
-          url.pathname,
-        );
-        if (match && req.method === "POST") {
-          const body = (await jsonBody(req)) as { id?: unknown };
-          const action = match[1] as Parameters<ResourceManager["mutate"]>[0];
+        if (url.pathname === "/admin/api/resources/resize" && req.method === "POST") {
+          const body = await jsonBody(req);
           try {
-            await manager.mutate(action, typeof body?.id === "string" ? body.id : "", body);
+            await manager.resize(body);
           } finally {
             // Also refresh after a partial engine failure: its last completed side effect persists.
             for (const listener of listeners) listener.write("event: resources\ndata: {}\n\n");

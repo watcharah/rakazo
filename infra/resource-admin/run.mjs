@@ -34,7 +34,7 @@ try {
 }
 
 const command = process.argv[2] ?? "up";
-const services = ["resource-admin", "resource-engine"];
+const services = ["resource-admin"];
 const options = {
   up: [["up", "--build", "-d", "--wait", "--wait-timeout", "180", ...services]],
   down: [
@@ -59,15 +59,6 @@ const env = {
       }
     : {}),
 };
-
-if (command === "up") {
-  const volume = spawnSync("docker", ["volume", "create", "rakazo-admin-codex_engine-data"], {
-    stdio: ["ignore", "ignore", "inherit"],
-    env,
-  });
-  if (volume.error) throw volume.error;
-  if (volume.status !== 0) process.exit(volume.status ?? 1);
-}
 
 for (const args of options[command]) {
   const child = spawnSync(

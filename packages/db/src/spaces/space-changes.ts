@@ -7,6 +7,7 @@ import { ChangeLatch } from "../threads/event-stream.js";
 const IDLE_WAIT_MS = 60_000;
 
 export const deploymentModelChangesScope = "deployment:model";
+export const deploymentComputerChangesScope = "deployment:computers";
 export const accountPreferencesChangesScope = (userId: string) => `preferences:${userId}`;
 /** A member's vaults: the account's, and those of the Spaces that keep their own. */
 export const vaultChangesScope = (userId: string) => `vault:${userId}`;
@@ -26,6 +27,8 @@ export function publishSpaceChange(
   kind: SpaceChangeKind,
   options: { sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<void> {
+  if (kind === "computerUpdates" && spaceId !== deploymentComputerChangesScope)
+    void publishSpaceChange(realtime, deploymentComputerChangesScope, kind, options);
   if (realtime)
     void retryWhileDatabaseUnavailable(() => realtime.publish(spaceChangesTopic(spaceId), kind), {
       source: `${kind} signal`,

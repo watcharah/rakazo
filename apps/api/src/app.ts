@@ -99,6 +99,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { finishStalledOrganizationDeletions } from "./account/account-deletion.js";
 import { mountAccountImportRoute } from "./account/account-import.js";
+import { mountDeploymentComputerAdmin } from "./account/deployment-computers-route.js";
 import { mountDeploymentUserAdmin } from "./account/deployment-users-route.js";
 import { mountExportRoutes } from "./account/export-routes.js";
 import { mountAuthCapabilities } from "./auth/auth-capabilities.js";
@@ -832,6 +833,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       ),
   });
   mountDeploymentUserAdmin(app, routerDeps, env, { ...deviceSessions, pushTokens, workActivities });
+  mountDeploymentComputerAdmin(app, routerDeps, env);
   mountAuthCapabilities(app, { env, auth, email, billing, prisma });
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {
     const path = new URL(c.req.url).pathname.replace("/api/auth", "");

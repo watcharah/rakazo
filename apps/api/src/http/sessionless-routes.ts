@@ -26,6 +26,12 @@ export const INBOUND_DELIVERY_ROUTES = {
  */
 export const SESSIONLESS_ROUTES: Readonly<Record<string, string>> = {
   ...INBOUND_DELIVERY_ROUTES,
+  "GET /api/deployment-admin/computers":
+    "the admin backend dedicated deployment token; disabled until configured",
+  "GET /api/deployment-admin/computers/subscribe":
+    "the admin backend dedicated deployment token; content-free resource signals",
+  "POST /api/deployment-admin/computers/resize":
+    "the admin backend dedicated deployment token; no browser origin accepted",
   "GET /api/deployment-admin/users":
     "the admin backend's dedicated deployment token; disabled until configured",
   "POST /api/deployment-admin/users/:action":

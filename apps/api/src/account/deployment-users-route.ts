@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { checkBreachedPassword, DeploymentUsers } from "@rakazo/auth";
 import {
   DeploymentUserCreate,
@@ -16,6 +15,7 @@ import { readBoundedBody } from "../http/http-body.js";
 import type { RouterDeps } from "../router.js";
 import { handleHttpError } from "../rpc-errors.js";
 import type { SpaceDeletionDeps } from "../spaces/space-deletion.js";
+import { deploymentAdminAuth } from "./deployment-admin-auth.js";
 import { deleteOperatorAccount } from "./operator-account-deletion.js";
 
 /** Only the independently authenticated admin backend holds this deployment-scoped key. */
@@ -27,20 +27,7 @@ export function mountDeploymentUsers(parent: Hono, users: DeploymentUsers, token
       : handleHttpError(error, c),
   );
   const path = "/api/deployment-admin/users";
-  app.use(`${path}*`, async (c, next) => {
-    c.header("cache-control", "no-store");
-    if (!token) return c.notFound();
-    const supplied = c.req.header("authorization")?.replace(/^Bearer /, "");
-    if (
-      c.req.header("origin") ||
-      !supplied ||
-      !/^[a-f0-9]{64}$/.test(supplied) ||
-      supplied.length !== token.length ||
-      !timingSafeEqual(Buffer.from(supplied), Buffer.from(token))
-    )
-      throw new ClientError("UNAUTHORIZED", "กรุณาเข้าสู่ระบบแอดมิน");
-    await next();
-  });
+  app.use(`${path}*`, deploymentAdminAuth(token));
   app.get(path, async (c) => {
     const query = c.req.query("q") ?? "";
     const page = Number(c.req.query("page") ?? "1");

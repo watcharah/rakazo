@@ -1,4 +1,7 @@
 services:
+  supervisor:
+    image: ${RAKAZO_ADMIN_SUPERVISOR_IMAGE:?Set the supervisor image with computer resource support}
+    command: [node, --enable-source-maps, /app/infra/sandboxes/supervisor/dist/index.js]
   api:
     image: ${RAKAZO_ADMIN_API_IMAGE:?Set the API image with user management support}
     environment:

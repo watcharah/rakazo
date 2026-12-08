@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 const origin = new URL(process.argv[2] ?? "http://127.0.0.1:5184").origin;
@@ -22,48 +21,30 @@ async function request(path, body, expected = 200) {
 
 await request("resources", undefined, 401);
 await request("login", { password });
-const before = await request("resources");
-const requestId = randomUUID();
-const id = `ra-${requestId}`;
+const snapshot = await request("resources");
+assert.ok(snapshot.capacity.memoryMb > 0 && snapshot.capacity.cpus > 0);
+for (const resource of snapshot.resources) {
+  assert.ok(resource.id && resource.name && resource.space);
+  assert.ok(resource.owner?.name && resource.owner?.email);
+  assert.ok(resource.memoryMb > 0 && resource.cpus > 0);
+}
+await request("resources/resize", { id: "unknown-computer", memoryMb: 1024, cpus: 1 }, 404);
+await request("resources/resize", { memoryMb: 0, cpus: 1 }, 400);
+await request("resources/create", {}, 404);
 const stream = await fetch(`${origin}/admin/api/notifications/subscribe`, {
   headers: { cookie },
-  signal: AbortSignal.timeout(120000),
+  signal: AbortSignal.timeout(10000),
 });
 assert.equal(stream.status, 200);
 const reader = stream.body.getReader();
-await reader.read();
-try {
-  await request("resources/create", {
-    requestId,
-    name: "Smoke worker",
-    space: "Smoke test",
-    memoryMb: 256,
-    cpus: 0.25,
-  });
-  const signal = new TextDecoder().decode((await reader.read()).value);
-  assert.match(signal, /event: resources\ndata: \{\}/);
-  await request("resources/start", { id });
-  let resource = (await request("resources")).resources.find((entry) => entry.id === id);
-  assert.equal(resource.state, "running");
-  await request("resources/resize", { id, memoryMb: 512, cpus: 0.5 });
-  resource = (await request("resources")).resources.find((entry) => entry.id === id);
-  assert.equal(resource.memoryMb, 512);
-  assert.equal(resource.cpus, 0.5);
-  await request("resources/remove", { id }, 400);
-  console.log(
-    "Passed: authentication, create, start, live RAM/CPU update, deletion guard, resource notifications.",
-  );
-} finally {
-  await reader.cancel();
-  const current = (await request("resources")).resources.find((entry) => entry.id === id);
-  if (current) {
-    await request("resources/stop", { id });
-    await request("resources/remove", { id });
-  }
+let signals = "";
+const decoder = new TextDecoder();
+while ((signals.match(/event: resources/g) ?? []).length < 2) {
+  const next = await reader.read();
+  assert.equal(next.done, false);
+  signals += decoder.decode(next.value, { stream: true });
 }
-assert.deepEqual((await request("resources")).resources, before.resources);
-const oldCookie = cookie;
-await request("logout", {});
-cookie = oldCookie;
-await request("resources", undefined, 401);
-console.log("Passed: stop, remove, logout revocation; existing resources unchanged.");
+await reader.cancel();
+console.log(
+  `Passed: authentication, ${snapshot.resources.length} real computers with owners, validation, notifications. No computer was changed.`,
+);

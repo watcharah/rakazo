@@ -15,7 +15,7 @@
     "./personal-cli-runtime": "./src/cli-models/personal-cli-runtime.ts",
     "./wuying-screen-policy": "./src/providers/computer/wuying/wuying-screen-policy.ts",
     "./user-device-client": "./src/devices/transport/user-device-client.ts",
-    "./docker-resources": "./src/providers/resource/docker/docker-resources.ts"
+    "./docker-computer-resources": "./src/providers/resource/docker/docker-resources.ts"
   },
   "scripts": {
     "check": "tsrs --noEmit -p tsconfig.json",

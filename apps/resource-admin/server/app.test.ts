@@ -4,8 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import type { ResourceProvider } from "@rakazo/core/resource-admin";
-import { ResourceManager } from "@rakazo/core/resource-admin";
+import type { ResourceBackend } from "@rakazo/core/resource-admin";
 import { describe, expect, it } from "vitest";
 import { adminHandler } from "./app.js";
 import { authFixture, testPassword as password } from "./auth.test-support.js";
@@ -17,18 +16,18 @@ async function fixture(
   users?: Pick<RakazoUsers, "request">,
 ) {
   let reads = 0;
-  const provider: ResourceProvider = {
+  const resized: unknown[] = [];
+  const provider: ResourceBackend = {
     async snapshot() {
       reads++;
       return { capacity: { memoryMb: 4096, cpus: 4 }, resources: [] };
     },
-    async create() {},
-    async resize() {},
-    async setRunning() {},
-    async remove() {},
+    async resize(input) {
+      resized.push(input);
+    },
   };
   const { auth } = await authFixture();
-  const handler = adminHandler(new ResourceManager(provider), auth, publicDir, secure, users);
+  const handler = adminHandler(provider, auth, publicDir, secure, users);
   async function request(
     path: string,
     method = "GET",
@@ -59,7 +58,7 @@ async function fixture(
     await handler(req, res);
     return result;
   }
-  return { request, reads: () => reads };
+  return { request, reads: () => reads, resized };
 }
 
 describe("admin HTTP boundary", () => {
@@ -122,6 +121,19 @@ describe("admin HTTP boundary", () => {
         .status,
     ).toBe(403);
     expect(reads()).toBe(0);
+  });
+
+  it("forwards only resizing to the main backend and exposes no standalone computer actions", async () => {
+    const { request, resized } = await fixture();
+    const login = await request("/admin/api/login", "POST", { password });
+    const cookie = login.headers["set-cookie"]!;
+    const input = { id: "computer-1", providerRef: "container-1", memoryMb: 4096, cpus: 1 };
+    expect((await request("/admin/api/resources/resize", "POST", input, cookie)).status).toBe(200);
+    for (const action of ["create", "start", "stop", "remove"])
+      expect((await request(`/admin/api/resources/${action}`, "POST", input, cookie)).status).toBe(
+        404,
+      );
+    expect(resized).toEqual([input]);
   });
 
   it("loads authenticated data and revokes the cookie on logout", async () => {

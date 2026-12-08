@@ -1,129 +1,63 @@
-import type {
-  CreateResource,
-  ManagedResource,
-  ResourceLimits,
-  ResourceProvider,
-} from "@rakazo/core/resource-admin";
+import type { ComputerResourceSnapshot, ResourceLimits } from "@rakazo/core/resource-admin";
 import { ClientError } from "@rakazo/core/resource-admin";
 
-const owner = "rakazo.resource-admin";
-const image = "alpine:3.23";
-type Container = {
-  Id: string;
-  Names: string[];
-  State: string;
-  Labels: Record<string, string>;
-};
-type Inspection = { HostConfig: { Memory: number; NanoCpus: number } };
-
-export class DockerResources implements ResourceProvider {
+/** Uses the existing supervisor; the admin service never receives the host Docker socket. */
+export class DockerComputerResources {
   constructor(
     private readonly endpoint: string,
-    private readonly budget: ResourceLimits,
+    private readonly token: string,
     private readonly request: typeof fetch = fetch,
   ) {}
 
-  private async call(path: string, method = "GET", body?: unknown) {
-    const response = await this.request(`${this.endpoint}${path}`, {
-      method,
-      headers: { "content-type": "application/json" },
+  private async call(
+    path: string,
+    body?: unknown,
+    identity?: { botId: string; spaceId: string },
+    signal = AbortSignal.timeout(30_000),
+  ) {
+    const response = await this.request(`${this.endpoint.replace(/\/$/, "")}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        authorization: `Bearer ${this.token}`,
+        "content-type": "application/json",
+        ...(identity
+          ? {
+              "x-rakazo-bot-id": identity.botId,
+              "x-rakazo-space-id": identity.spaceId,
+            }
+          : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(120_000),
+      redirect: "error",
+      signal,
     });
-    if (!response.ok && response.status !== 304) {
-      // Engine responses can contain internal paths. Keep them out of public errors.
-      throw new ClientError("SERVICE_UNAVAILABLE", "Docker ทำรายการไม่สำเร็จ รีเฟรชแล้วลองอีกครั้ง");
+    if (!response.ok) {
+      const value = response.headers.get("content-type")?.includes("application/json")
+        ? await response.json()
+        : null;
+      throw new ClientError(
+        response.status === 409
+          ? "CONFLICT"
+          : response.status === 400
+            ? "BAD_REQUEST"
+            : response.status === 404
+              ? "NOT_FOUND"
+              : "SERVICE_UNAVAILABLE",
+        value?.error ?? "เชื่อมต่อระบบ computer ไม่สำเร็จ กรุณาลองอีกครั้ง",
+      );
     }
     return response;
   }
 
-  async snapshot() {
-    const [infoResponse, listResponse] = await Promise.all([
-      this.call("/info"),
-      this.call(
-        `/containers/json?all=true&filters=${encodeURIComponent(JSON.stringify({ label: [`${owner}=true`] }))}`,
-      ),
-    ]);
-    const info = (await infoResponse.json()) as { MemTotal: number; NCPU: number };
-    const containers = (await listResponse.json()) as Container[];
-    const resources = await Promise.all(
-      containers.map(async (container): Promise<ManagedResource> => {
-        const details = (await (
-          await this.call(`/containers/${container.Id}/json`)
-        ).json()) as Inspection;
-        return {
-          id: container.Names[0]!.replace(/^\//, ""),
-          name: container.Labels[`${owner}.name`] ?? "Container",
-          space: container.Labels[`${owner}.space`] ?? "—",
-          state: container.State === "running" ? "running" : "stopped",
-          memoryMb: details.HostConfig.Memory / 1048576,
-          cpus: details.HostConfig.NanoCpus / 1e9,
-        };
-      }),
-    );
-    return {
-      capacity: {
-        memoryMb: Math.min(this.budget.memoryMb, Math.floor(info.MemTotal / 1048576)),
-        cpus: Math.min(this.budget.cpus, info.NCPU),
-      },
-      resources: resources.sort((a, b) => a.name.localeCompare(b.name, "th", { numeric: true })),
-    };
+  async snapshot(): Promise<ComputerResourceSnapshot> {
+    return (await this.call("/resources")).json();
   }
 
-  async create(input: CreateResource) {
-    // Pull once per create: the engine reuses existing layers, and no background worker is needed.
-    const pull = await this.call(`/images/create?fromImage=${encodeURIComponent(image)}`, "POST");
-    const result = await pull.text();
-    if (result.split("\n").some((line) => line.trim() && JSON.parse(line).error)) {
-      throw new ClientError("SERVICE_UNAVAILABLE", "ดาวน์โหลดอิมเมจไม่สำเร็จ กรุณาลองอีกครั้ง");
-    }
-    await this.call(`/containers/create?name=ra-${input.requestId}`, "POST", {
-      Image: image,
-      User: "65534:65534",
-      Cmd: ["sleep", "infinity"],
-      Labels: { [owner]: "true", [`${owner}.name`]: input.name, [`${owner}.space`]: input.space },
-      HostConfig: {
-        ...this.limits(input),
-        NetworkMode: "none",
-        ReadonlyRootfs: true,
-        CapDrop: ["ALL"],
-        SecurityOpt: ["no-new-privileges:true"],
-        PidsLimit: 128,
-        RestartPolicy: { Name: "unless-stopped" },
-        LogConfig: { Type: "local", Config: { "max-size": "5m", "max-file": "2" } },
-      },
-    });
-    // Created stopped; starting is an explicit action, so a failed start cannot duplicate creation.
+  notifications(signal: AbortSignal) {
+    return this.call("/resources/subscribe", undefined, undefined, signal);
   }
 
-  private limits(limits: ResourceLimits) {
-    return {
-      Memory: limits.memoryMb * 1048576,
-      MemorySwap: limits.memoryMb * 1048576,
-      NanoCpus: limits.cpus * 1e9,
-    };
-  }
-
-  private async owned(id: string) {
-    if (!/^ra-[a-f0-9-]{36}$/i.test(id)) throw new ClientError("NOT_FOUND", "ไม่พบเครื่องนี้");
-    const details = (await (await this.call(`/containers/${id}/json`)).json()) as {
-      Config: { Labels: Record<string, string> };
-    };
-    if (details.Config.Labels[owner] !== "true") throw new ClientError("NOT_FOUND", "ไม่พบเครื่องนี้");
-  }
-
-  async resize(id: string, limits: ResourceLimits) {
-    await this.owned(id);
-    await this.call(`/containers/${id}/update`, "POST", this.limits(limits));
-  }
-
-  async setRunning(id: string, running: boolean) {
-    await this.owned(id);
-    await this.call(`/containers/${id}/${running ? "start" : "stop"}?t=10`, "POST");
-  }
-
-  async remove(id: string) {
-    await this.owned(id);
-    await this.call(`/containers/${id}`, "DELETE");
+  async resize(ref: string, identity: { botId: string; spaceId: string }, limits: ResourceLimits) {
+    await this.call(`/computers/${encodeURIComponent(ref)}/resources`, limits, identity);
   }
 }

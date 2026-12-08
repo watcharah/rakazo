@@ -1,8 +1,13 @@
-# Isolated resource admin
+# Resource admin
 
-เว็บแอดมินภาษาไทยสำหรับจัดสรรคอนเทนเนอร์ Docker บน branch `codex/main`:
-เพิ่มเครื่อง ค้นหา/กรองแผนก ปรับ RAM/CPU ขณะทำงาน เปิด/หยุด และลบเครื่องที่หยุดแล้ว
-พร้อมภาพรวมแยกตามแผนกและธีมสว่าง/มืด
+เว็บแอดมินภาษาไทยสำหรับดู computer ที่ผู้ใช้ใช้งานจริงผ่าน backend หลัก
+แสดงชื่อคอนเทนเนอร์ เจ้าของเครื่อง (ชื่อและอีเมล) พื้นที่ และ RAM / CPU ที่ Docker จัดสรร
+เครื่องที่ใช้ร่วมกันในพื้นที่มีป้ายระบุแยกจากเครื่องส่วนตัว
+
+การปรับใช้ Docker update กับคอนเทนเนอร์เดิม ไม่มีการ restart, recreate หรือเปลี่ยน image
+เพิ่ม RAM และปรับ CPU ได้ขณะทำงาน ส่วนการลด RAM ต้องให้ผู้ใช้หยุด computer จากแอปก่อน
+ค่าที่ปรับเก็บอยู่ใน Docker และคงอยู่เมื่อบริการ API หรือ supervisor รีสตาร์ต
+หากลบและสร้างคอนเทนเนอร์ใหม่จะใช้ค่าเริ่มต้นของ supervisor
 
 ```sh
 node infra/resource-admin/run.mjs
@@ -34,7 +39,8 @@ node infra/resource-admin/run.mjs
 ```
 
 คำสั่งแรก bundle API ด้วย pnpm ของ workspace แล้วสร้าง image ต่อจาก image ที่ใช้อยู่
-และอัปเดตเฉพาะ service `api` (ใช้กับ source deployment ที่มี runtime dependencies ตรงกัน)
+และอัปเดตเฉพาะ service `api` กับ `supervisor` (ใช้กับ source deployment ที่มี runtime dependencies ตรงกัน)
+สคริปต์ปฏิเสธถ้ามี computer ทำงานอยู่ ไม่หยุดเครื่องเพื่อ deploy
 โดยคง Compose overlays และ environment เดิมไว้ จากนั้นคำสั่งที่สองอัปเดตแอดมิน
 ไม่ต้องเปลี่ยน schema หรือย้ายข้อมูลผู้ใช้งาน
 
@@ -52,28 +58,19 @@ API หลักเปิดเส้นทางนี้เมื่อกำ�
   หากยังเป็นเจ้าขององค์กรที่มีสมาชิกอื่น ระบบจะปฏิเสธจนจัดการสมาชิกก่อน
 - การลบถาวรไม่ได้ห้ามสมัครใหม่ หากการลงทะเบียนของเว็บหลักยังเปิดอยู่
 
-## Isolation
+## Resource access
 
-- อยู่ใน Compose project `rakazo` เดียวกับแอปหลัก ใช้ชื่อบริการ `resource-admin` และ `resource-engine`
-- ใช้ network เฉพาะของแอดมิน และคง volume `rakazo-admin-codex_engine-data` เดิมไว้เพื่อรักษาข้อมูล
-- ใช้ Docker-in-Docker engine ของตัวเอง ไม่มีการ mount Docker socket ของ host
-- ตัวแอดมินไม่อ่าน `.env` หรือเชื่อมฐานข้อมูลหลักโดยตรง และไม่เปลี่ยน branch หรือ remote
-- หน้าเว็บเปิดบน loopback port 5184 เท่านั้น Engine API ไม่ publish port ออกสู่ host
-- Engine ใช้ `privileged` ตามข้อกำหนดของ Docker-in-Docker จึงเหมาะกับการพัฒนาในเครื่องที่เชื่อถือได้
-  การแยกนี้ไม่ใช่ขอบเขตความปลอดภัยสำหรับโค้ดที่ไม่น่าเชื่อถือ
-- งบจัดสรรเริ่มต้น 4 GB RAM / 4 vCPU ตั้งใน service `resource-admin`; engine ถูกจำกัด 5 GB / 4 CPU
-  เผื่อ RAM ให้ daemon และปรับทั้งสองส่วนใน Compose เมื่อเปลี่ยนงบ
-- จองงบให้เครื่องที่หยุดอยู่ด้วย เพื่อเปิดใหม่ได้โดยไม่จองเกินทั้งหมด
-- รายการและค่าทรัพยากรเก็บใน Docker engine volume และคงอยู่หลัง `down` / `up`
-- รหัสผ่านที่เปลี่ยนผ่านหน้าเว็บเก็บใน auth volume ของแอดมิน แยกจากข้อมูลเครื่องและบัญชีแอปหลัก
-- เครื่องใหม่เริ่มในสถานะหยุด ใช้ Alpine แบบอ่านอย่างเดียว ไม่มี network, host mount หรือสิทธิ์ root
-  เป็นคอนเทนเนอร์สำหรับจัดสรรทรัพยากร ไม่ใช่ VM หรือเดสก์ท็อป Rakazo
+- แอดมินอ่านและปรับทรัพยากรผ่าน `/api/deployment-admin/computers` บน API หลัก ด้วย token server-to-server เดียวกับการจัดการบัญชี
+- backend หลักจับคู่ `Computer.providerRef`, `homeKey` และ `spaceId` กับเครื่องที่ supervisor ดูแล และอ่านเจ้าของจากฐานข้อมูล
+- supervisor ตรวจ identity ของคอนเทนเนอร์อีกครั้ง และอนุญาตเฉพาะ RAM / CPU ไม่รับ Docker options อื่นจาก browser
+- ความจุที่แสดงมาจาก Docker Engine จริง ไม่ใช่โควตาคงที่ของแอดมิน การรวมขีดจำกัดของคอนเทนเนอร์ไม่ใช่การวัด RAM ที่ใช้จริง และ Docker อาจมีบริการอื่นใช้ทรัพยากรด้วย
+- Docker events ส่งสัญญาณที่ไม่มีข้อมูลเครื่องผ่าน supervisor, API และแอดมินให้ browser อ่านรายการใหม่ ไม่มี polling
+- แอดมินไม่มี Docker socket และไม่เชื่อมฐานข้อมูลหลักโดยตรง หน้า `/admin` ใช้การเข้าสู่ระบบแยกจากผู้ใช้ทั่วไป
+- เปิดด้วย `node infra/resource-admin/run.mjs` หลังเชื่อม backend หลักแล้ว หากยังไม่เชื่อมจะแสดงข้อผิดพลาดแทนรายการว่าง
+- Compose จัดการเฉพาะ `resource-admin` ไม่สร้างหรือใช้งาน Docker-in-Docker `resource-engine` อีกต่อไป และไม่ลบ engine หรือ volume เดิมโดยอัตโนมัติ
 
-คำสั่ง `run.mjs down` หยุดและลบเฉพาะสองบริการแอดมิน โดยเก็บ network และ volume ไว้
-ใช้สคริปต์นี้สำหรับเปิด/ปิดแอดมิน เพื่อให้บริการหลักในกลุ่ม `rakazo` ทำงานต่อได้
-ต้องมี Docker Compose v2 และอินเทอร์เน็ตครั้งแรกสำหรับ build/pull image
-พอร์ตนี้เป็น HTTP สำหรับ localhost; หากจะให้เข้าจากภายนอก ต้องวาง HTTPS reverse proxy
-และตั้ง `ADMIN_SECURE_COOKIE=true` ก่อน
+ใช้สคริปต์ `run.mjs` สำหรับเปิด/ปิดแอดมิน เพื่อให้บริการหลักและ computer เดิมทำงานต่อได้
+เมื่ออัปเดต API และ supervisor ให้ใช้ขั้นตอน deploy ปกติของบริการนั้น โดยไม่ recreate computer
 
 ## HTTPS on the existing web origin
 
@@ -111,18 +108,15 @@ ADMIN_PASSWORD_FILE="$PWD/infra/resource-admin/.local/admin-password" ADMIN_AUTH
 pnpm --filter @rakazo/resource-admin dev
 ```
 
-ทดสอบวงจรสร้าง/เปิด/ปรับ/หยุด/ลบและ session กับ Compose ที่เปิดอยู่:
+ทดสอบ authentication การอ่านรายการจริง การตรวจข้อมูล และ notification stream โดยไม่เปลี่ยน computer:
 
 ```sh
 node infra/resource-admin/smoke.mjs
 ```
 
-สคริปต์สร้างเครื่องชั่วคราวของตัวเองและล้างหลังทดสอบ โดยไม่เปลี่ยนเครื่องเดิม
-หากเปลี่ยนรหัสผ่านแล้ว ให้ระบุไฟล์รหัสผ่านปัจจุบันที่อยู่นอก Git เป็นอาร์กิวเมนต์ถัดจาก URL ของสคริปต์
-
+หากเปลี่ยนรหัสผ่านแล้ว ให้ระบุไฟล์รหัสผ่านปัจจุบันที่อยู่นอก Git เป็นอาร์กิวเมนต์ถัดจาก URL
 Dev server ใช้ port 5184 และ proxy API ไป 3184 จึงต้องหยุด Compose admin ก่อน
-ถ้ารัน API นอก Compose ต้องกำหนด `RESOURCE_ENGINE_URL` ไปยัง engine ทดสอบของตัวเอง
-ห้ามใช้ Docker engine ที่มีทรัพยากรจริง
+สำหรับ development ให้เชื่อม backend ทดสอบและ supervisor ทดสอบผ่านการตั้งค่าเดิมของบริการ
 
 ## Design
 

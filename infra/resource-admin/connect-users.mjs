@@ -7,6 +7,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const directory = fileURLToPath(new URL("./", import.meta.url));
 const target = process.argv[2] ?? "rakazo-api-1";
 const image = "rakazo/app:admin-users-codex";
+const supervisorImage = "rakazo/app:admin-computers-supervisor";
 function run(args, options = {}) {
   const result = spawnSync("docker", args, {
     cwd: root,
@@ -30,6 +31,24 @@ if (!files?.length || !workingDirectory) throw new Error("The API has no Compose
 const baseImage = run(["inspect", "--format", "{{.Image}}", target], { stdio: "pipe" }).trim();
 const baseTag = "rakazo/app:admin-users-base";
 run(["tag", baseImage, baseTag]);
+const supervisor = run(
+  [
+    "ps",
+    "-q",
+    "--filter",
+    `label=com.docker.compose.project=${project}`,
+    "--filter",
+    "label=com.docker.compose.service=supervisor",
+  ],
+  { stdio: "pipe" },
+).trim();
+if (!supervisor || supervisor.includes("\n"))
+  throw new Error("Select a deployment with one running supervisor");
+const supervisorBase = run(["inspect", "--format", "{{.Image}}", supervisor], {
+  stdio: "pipe",
+}).trim();
+const supervisorBaseTag = "rakazo/app:admin-computers-supervisor-base";
+run(["tag", supervisorBase, supervisorBaseTag]);
 await mkdir(`${directory}.local`, { recursive: true, mode: 0o700 });
 const tokenPath = `${directory}.local/users-token`;
 try {
@@ -60,6 +79,28 @@ run([
   image,
   root,
 ]);
+const supervisorBundle = spawnSync("node", [`${root}scripts/build-server.mjs`, "src/index.ts"], {
+  cwd: `${root}infra/sandboxes/supervisor`,
+  stdio: "inherit",
+});
+if (supervisorBundle.error) throw supervisorBundle.error;
+if (supervisorBundle.status !== 0)
+  throw new Error("Build the supervisor bundle before connecting computers");
+run([
+  "build",
+  "--build-context",
+  `supervisor_bundle=${root}infra/sandboxes/supervisor/dist`,
+  "--build-arg",
+  `BASE_IMAGE=${supervisorBaseTag}`,
+  "-f",
+  `${directory}Dockerfile.supervisor`,
+  "-t",
+  supervisorImage,
+  root,
+]);
+// Restarting the control service could interrupt an in-flight command. Never stop a computer to deploy it.
+if (run(["ps", "-q", "--filter", "label=rakazo.botId"], { stdio: "pipe" }).trim())
+  throw new Error("Computers are running. Leave them untouched and retry when they have stopped.");
 const overlay = `${directory}compose.api-users.yml`;
 const environmentFiles = metadata["com.docker.compose.project.environment_file"]?.split(",") ?? [];
 run(
@@ -70,7 +111,10 @@ run(
     "-p",
     project,
     ...environmentFiles.flatMap((file) => ["--env-file", file]),
-    ...[...new Set([...files, overlay])].flatMap((file) => ["-f", file]),
+    ...[...new Set([...files.filter((file) => file !== overlay), overlay])].flatMap((file) => [
+      "-f",
+      file,
+    ]),
     "up",
     "-d",
     "--no-deps",
@@ -78,8 +122,17 @@ run(
     "--wait-timeout",
     "180",
     "api",
+    "supervisor",
   ],
-  { env: { ...process.env, RAKAZO_ADMIN_API_IMAGE: image, RAKAZO_ADMIN_TOKEN_PATH: tokenPath } },
+  {
+    env: {
+      ...process.env,
+      RAKAZO_ADMIN_API_IMAGE: image,
+      RESOURCE_ADMIN_DIRECTORY: directory,
+      RAKAZO_ADMIN_SUPERVISOR_IMAGE: supervisorImage,
+      RAKAZO_ADMIN_TOKEN_PATH: tokenPath,
+    },
+  },
 );
 await writeFile(
   `${directory}.local/users.json`,
@@ -87,5 +140,5 @@ await writeFile(
   { mode: 0o600 },
 );
 console.log(
-  "The API is connected. Run node infra/resource-admin/run.mjs to update the admin console.",
+  "The API and supervisor are connected. Run node infra/resource-admin/run.mjs to update the admin console.",
 );

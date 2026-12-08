@@ -1,0 +1,3 @@
+ARG BASE_IMAGE=rakazo/app:source
+FROM ${BASE_IMAGE}
+COPY --from=supervisor_bundle / /app/infra/sandboxes/supervisor/dist/

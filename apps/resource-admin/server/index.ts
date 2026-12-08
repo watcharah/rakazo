@@ -1,7 +1,6 @@
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { DockerResources } from "@rakazo/adapters/docker-resources";
-import { ResourceManager } from "@rakazo/core/resource-admin";
+import { ClientError } from "@rakazo/core/resource-admin";
 import { adminHandler } from "./app.js";
 import { AdminAuth } from "./auth.js";
 import { RakazoUsers } from "./users.js";
@@ -12,20 +11,21 @@ const auth = await AdminAuth.open(
   process.env.ADMIN_AUTH_FILE ?? "/data/admin-auth.json",
   passwordFile,
 );
-const memoryMb = Number(process.env.RESOURCE_MEMORY_MB ?? 8192);
-const cpus = Number(process.env.RESOURCE_CPUS ?? 4);
-if (!Number.isInteger(memoryMb) || memoryMb < 256 || !Number.isFinite(cpus) || cpus < 0.25)
-  throw new Error("Invalid resource capacity");
-const provider = new DockerResources(process.env.RESOURCE_ENGINE_URL ?? "http://engine:2375", {
-  memoryMb,
-  cpus,
-});
+const backend = await RakazoUsers.configured();
+const connected = () => {
+  if (!backend) throw new ClientError("SERVICE_UNAVAILABLE", "ยังไม่ได้เชื่อมต่อ backend หลัก");
+  return backend;
+};
 const handler = adminHandler(
-  new ResourceManager(provider),
+  {
+    snapshot: () => connected().resources(),
+    resize: (input) => connected().resize(input),
+    notifications: (signal) => connected().resourceNotifications(signal),
+  },
   auth,
   fileURLToPath(new URL("./public", import.meta.url)),
   process.env.ADMIN_SECURE_COOKIE === "true",
-  await RakazoUsers.configured(),
+  backend,
 );
 const server = createServer(handler);
 server.requestTimeout = 130_000;

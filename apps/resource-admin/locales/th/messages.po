@@ -12,11 +12,6 @@ msgstr ""
 msgid "{0} เครื่อง"
 msgstr "{0} เครื่อง"
 
-#. placeholder {0}: resources.length
-#: src/pages/AdminResourcesPage.tsx
-msgid "{0} เครื่องในพื้นที่นี้"
-msgstr "{0} เครื่องในพื้นที่นี้"
-
 #. placeholder {0}: data.total
 #: src/pages/AdminUsersPage.tsx
 msgid "{0} ผู้ใช้งาน"
@@ -36,8 +31,8 @@ msgid "RAM (MB)"
 msgstr "RAM (MB)"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "RAM ทั้งหมดในพื้นที่นี้"
-msgstr "RAM ทั้งหมดในพื้นที่นี้"
+msgid "RAM ของ Docker Engine"
+msgstr "RAM ของ Docker Engine"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "RAM ที่จัดสรร"
@@ -46,10 +41,6 @@ msgstr "RAM ที่จัดสรร"
 #: src/pages/AdminResourcesPage.tsx
 msgid "RAM ที่จัดสรรแล้ว"
 msgstr "RAM ที่จัดสรรแล้ว"
-
-#: src/pages/AdminResourcesPage.tsx
-msgid "RAM สำเร็จรูป"
-msgstr "RAM สำเร็จรูป"
 
 #: src/pages/AdminPasswordPage.tsx
 msgid "กรุณาเข้าสู่ระบบอีกครั้ง"
@@ -60,8 +51,8 @@ msgid "ก่อนหน้า"
 msgstr "ก่อนหน้า"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "การจัดสรรตามแผนก"
-msgstr "การจัดสรรตามแผนก"
+msgid "การจัดสรรตามพื้นที่"
+msgstr "การจัดสรรตามพื้นที่"
 
 #: src/pages/AdminUsersPage.tsx
 msgid "การยืนยันอีเมล"
@@ -104,30 +95,25 @@ msgstr "แก้ไข"
 msgid "แก้ไข {0}"
 msgstr "แก้ไข {0}"
 
-#. placeholder {0}: existing.name
-#: src/pages/AdminResourcesPage.tsx
-msgid "แก้ไขทรัพยากร: {0}"
-msgstr "แก้ไขทรัพยากร: {0}"
-
 #: src/pages/AdminUsersPage.tsx
 msgid "แก้ไขผู้ใช้งาน"
 msgstr "แก้ไขผู้ใช้งาน"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ขยายเมนู"
+msgstr "ขยายเมนู"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ข้อมูลเดิมอาจไม่เป็นปัจจุบัน"
 msgstr "ข้อมูลเดิมอาจไม่เป็นปัจจุบัน"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "ข้อมูลในเครื่องจะถูกลบถาวร"
-msgstr "ข้อมูลในเครื่องจะถูกลบถาวร"
-
-#: src/pages/AdminResourcesPage.tsx
 msgid "ข้ามไปเนื้อหา"
 msgstr "ข้ามไปเนื้อหา"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "ขีดจำกัดสำหรับจัดสรร"
-msgstr "ขีดจำกัดสำหรับจัดสรร"
+msgid "ขีดจำกัดรวมของ computer"
+msgstr "ขีดจำกัดรวมของ computer"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "เข้าสู่ระบบ"
@@ -142,8 +128,8 @@ msgid "เข้าสู่ระบบไม่สำเร็จ"
 msgstr "เข้าสู่ระบบไม่สำเร็จ"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "ค้นหาเครื่องหรือแผนก"
-msgstr "ค้นหาเครื่องหรือแผนก"
+msgid "ค้นหาคอนเทนเนอร์ เจ้าของ หรือพื้นที่"
+msgstr "ค้นหาคอนเทนเนอร์ เจ้าของ หรือพื้นที่"
 
 #: src/pages/AdminUsersPage.tsx
 msgid "ค้นหาชื่อหรืออีเมล"
@@ -154,12 +140,20 @@ msgid "ค้นหาผู้ใช้งาน"
 msgstr "ค้นหาผู้ใช้งาน"
 
 #: src/pages/AdminResourcesPage.tsx
+msgid "ความจุของ Engine"
+msgstr "ความจุของ Engine"
+
+#: src/pages/AdminResourcesPage.tsx
 msgid "คอนเทนเนอร์"
 msgstr "คอนเทนเนอร์"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "เครื่อง / แผนก"
-msgstr "เครื่อง / แผนก"
+msgid "คอนเทนเนอร์ / พื้นที่"
+msgstr "คอนเทนเนอร์ / พื้นที่"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "เครื่องจะแสดงเมื่อผู้ใช้เปิด computer ในแอป"
+msgstr "เครื่องจะแสดงเมื่อผู้ใช้เปิด computer ในแอป"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "เครื่องทั้งหมด"
@@ -170,8 +164,8 @@ msgid "เครื่องที่เปิดใช้งาน"
 msgstr "เครื่องที่เปิดใช้งาน"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "เครื่องในหน้านี้เป็นคอนเทนเนอร์ Docker สำหรับจัดสรรทรัพยากร ไม่ใช่เครื่องเสมือนเต็มระบบ"
-msgstr "เครื่องในหน้านี้เป็นคอนเทนเนอร์ Docker สำหรับจัดสรรทรัพยากร ไม่ใช่เครื่องเสมือนเต็มระบบ"
+msgid "เครื่องร่วมในพื้นที่"
+msgstr "เครื่องร่วมในพื้นที่"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "จัดการ"
@@ -190,8 +184,8 @@ msgid "จัดสรร RAM / CPU เครื่องรายตัว"
 msgstr "จัดสรร RAM / CPU เครื่องรายตัว"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "ชื่อเครื่อง"
-msgstr "ชื่อเครื่อง"
+msgid "เจ้าของเครื่อง"
+msgstr "เจ้าของเครื่อง"
 
 #: src/pages/AdminUsersPage.tsx
 msgid "ชื่อผู้ใช้งาน"
@@ -234,8 +228,8 @@ msgid "ทำรายการไม่สำเร็จ กรุณาลอ
 msgstr "ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "ทุกแผนก"
-msgstr "ทุกแผนก"
+msgid "ทุกพื้นที่"
+msgstr "ทุกพื้นที่"
 
 #: src/pages/AdminUsersPage.tsx
 msgid "บัญชีนี้จัดการผ่านผู้ให้บริการยืนยันตัวตน"
@@ -258,9 +252,10 @@ msgstr "บันทึกผู้ใช้งานแล้ว"
 msgid "บันทึกแล้ว"
 msgstr "บันทึกแล้ว"
 
+#. placeholder {0}: target.name
 #: src/pages/AdminResourcesPage.tsx
-msgid "ปรับทรัพยากรได้ขณะเครื่องทำงาน"
-msgstr "ปรับทรัพยากรได้ขณะเครื่องทำงาน"
+msgid "ปรับ RAM / CPU: {0}"
+msgstr "ปรับ RAM / CPU: {0}"
 
 #: src/main.tsx
 msgid "ปิด"
@@ -296,25 +291,12 @@ msgid "เปลี่ยนรหัสผ่านแล้ว กรุณา
 msgstr "เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบอีกครั้ง"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "เปิด"
-msgstr "เปิด"
-
-#. placeholder {0}: resource.name
-#: src/pages/AdminResourcesPage.tsx
-msgid "เปิด {0}"
-msgstr "เปิด {0}"
-
-#: src/pages/AdminResourcesPage.tsx
 msgid "เปิดเมนู"
 msgstr "เปิดเมนู"
 
 #: src/pages/AdminUsersPage.tsx
 msgid "ผู้ใช้งาน Rakazo"
 msgstr "ผู้ใช้งาน Rakazo"
-
-#: src/pages/AdminResourcesPage.tsx
-msgid "แผนก"
-msgstr "แผนก"
 
 #. placeholder {0}: existing?.email ?? ""
 #: src/pages/AdminUsersPage.tsx
@@ -326,20 +308,12 @@ msgid "พิมพ์เพื่อค้นหา…"
 msgstr "พิมพ์เพื่อค้นหา…"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "พื้นที่ทำงาน"
-msgstr "พื้นที่ทำงาน"
+msgid "พื้นที่"
+msgstr "พื้นที่"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "เพิ่มคอนเทนเนอร์และกำหนด RAM / CPU สำหรับแผนกของคุณ"
-msgstr "เพิ่มคอนเทนเนอร์และกำหนด RAM / CPU สำหรับแผนกของคุณ"
-
-#: src/pages/AdminResourcesPage.tsx
-msgid "เพิ่มเครื่อง"
-msgstr "เพิ่มเครื่อง"
-
-#: src/pages/AdminResourcesPage.tsx
-msgid "เพิ่มเครื่องในหน้าจัดสรร RAM / CPU"
-msgstr "เพิ่มเครื่องในหน้าจัดสรร RAM / CPU"
+msgid "เพิ่ม RAM ได้ทันที หากต้องการลด RAM ให้หยุด computer จากแอปก่อน"
+msgstr "เพิ่ม RAM ได้ทันที หากต้องการลด RAM ให้หยุด computer จากแอปก่อน"
 
 #: src/pages/AdminUsersPage.tsx
 msgid "เพิ่มบัญชีสำหรับเข้าสู่ระบบ Rakazo"
@@ -382,9 +356,17 @@ msgstr "ไม่พร้อมใช้งาน"
 msgid "ยกเลิก"
 msgstr "ยกเลิก"
 
+#: src/pages/AdminResourcesPage.tsx
+msgid "ย่อเมนู"
+msgstr "ย่อเมนู"
+
 #: src/pages/AdminUsersPage.tsx
 msgid "ยังไม่ได้ตั้งค่า"
 msgstr "ยังไม่ได้ตั้งค่า"
+
+#: src/pages/AdminResourcesPage.tsx
+msgid "ยังไม่มี computer ในระบบหลัก"
+msgstr "ยังไม่มี computer ในระบบหลัก"
 
 #: src/pages/AdminResourcesPage.tsx
 msgid "ยังไม่มีทรัพยากร"
@@ -431,24 +413,8 @@ msgid "รหัสผ่านใหม่ไม่ตรงกัน"
 msgstr "รหัสผ่านใหม่ไม่ตรงกัน"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "ระบบแอดมินแยกชุด"
-msgstr "ระบบแอดมินแยกชุด"
-
-#: src/pages/AdminResourcesPage.tsx
 msgid "รีเฟรช"
 msgstr "รีเฟรช"
-
-#: src/pages/AdminResourcesPage.tsx
-msgid "เริ่มต้นด้วยเครื่องแรก"
-msgstr "เริ่มต้นด้วยเครื่องแรก"
-
-#: src/pages/AdminResourcesPage.tsx
-msgid "ลบเครื่อง"
-msgstr "ลบเครื่อง"
-
-#: src/pages/AdminResourcesPage.tsx
-msgid "ลบเครื่อง {name}?"
-msgstr "ลบเครื่อง {name}?"
 
 #: src/pages/AdminUsersPage.tsx
 msgid "ลบผู้ใช้งาน"
@@ -471,8 +437,8 @@ msgid "ลองค้นหาด้วยชื่อหรืออีเม�
 msgstr "ลองค้นหาด้วยชื่อหรืออีเมลอื่น"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "ลองเปลี่ยนคำค้นหาหรือแผนก"
-msgstr "ลองเปลี่ยนคำค้นหาหรือแผนก"
+msgid "ลองเปลี่ยนคำค้นหาหรือพื้นที่"
+msgstr "ลองเปลี่ยนคำค้นหาหรือพื้นที่"
 
 #: src/pages/AdminUsersPage.tsx
 msgid "ลองอีกครั้ง"
@@ -491,10 +457,6 @@ msgid "ศูนย์ผู้ดูแล"
 msgstr "ศูนย์ผู้ดูแล"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "ศูนย์ผู้ดูแลระบบ"
-msgstr "ศูนย์ผู้ดูแลระบบ"
-
-#: src/pages/AdminResourcesPage.tsx
 msgid "ศูนย์ผู้ดูแลระบบ / ทรัพยากร"
 msgstr "ศูนย์ผู้ดูแลระบบ / ทรัพยากร"
 
@@ -506,10 +468,6 @@ msgstr "ศูนย์ผู้ดูแลระบบ / บัญชี"
 #: src/pages/AdminUsersPage.tsx
 msgid "สถานะ"
 msgstr "สถานะ"
-
-#: src/pages/AdminResourcesPage.tsx
-msgid "สร้างเครื่อง"
-msgstr "สร้างเครื่อง"
 
 #. placeholder {0}: filtered.length
 #. placeholder {1}: resources.length
@@ -527,30 +485,12 @@ msgid "หน้า {page} จาก {0}"
 msgstr "หน้า {page} จาก {0}"
 
 #: src/pages/AdminResourcesPage.tsx
-msgid "หยุด"
-msgstr "หยุด"
-
-#. placeholder {0}: resource.name
-#: src/pages/AdminResourcesPage.tsx
-msgid "หยุด {0}"
-msgstr "หยุด {0}"
-
-#: src/pages/AdminResourcesPage.tsx
-msgid "หยุดเครื่องก่อนลบ"
-msgstr "หยุดเครื่องก่อนลบ"
-
-#: src/pages/AdminResourcesPage.tsx
 msgid "หยุดอยู่"
 msgstr "หยุดอยู่"
 
 #: src/pages/AdminPasswordPage.tsx
 msgid "หลังเปลี่ยนรหัสผ่าน ทุกอุปกรณ์จะต้องเข้าสู่ระบบอีกครั้ง"
 msgstr "หลังเปลี่ยนรหัสผ่าน ทุกอุปกรณ์จะต้องเข้าสู่ระบบอีกครั้ง"
-
-#. placeholder {0}: gb(snapshot.capacity.memoryMb - allocated.memoryMb)
-#: src/pages/AdminResourcesPage.tsx
-msgid "เหลือ {0}"
-msgstr "เหลือ {0}"
 
 #: src/pages/AdminUsersPage.tsx
 msgid "โหลดผู้ใช้งานไม่สำเร็จ"

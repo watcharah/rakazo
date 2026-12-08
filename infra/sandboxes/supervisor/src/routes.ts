@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import type { Readable } from "node:stream";
 import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
+import { ClientError, resourceLimits } from "@rakazo/core/resource-admin";
 import { getLogger } from "@rakazo/logging";
 import { requestLogging } from "@rakazo/logging/hono";
 import type Docker from "dockerode";
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { computerControlEndpoint, controlDesktop } from "./computer-control.js";
 import { computerGpuMatches, resolveComputerGpu } from "./computer-gpu.js";
@@ -15,6 +18,7 @@ import {
   computerLocaleMatches,
   resolveComputerLocale,
 } from "./computer-locale.js";
+import { computerResources, resizeComputerResources } from "./computer-resources.js";
 import {
   assertComputerMountSources,
   COMPUTER_GID,
@@ -152,6 +156,64 @@ app.get("/diagnostics/egress", (c) => c.text(computerEgressReport()));
 
 app.use("/computers", limitSupervisorRequestBody);
 app.use("/computers/*", limitSupervisorRequestBody);
+
+app.get("/resources", async (c) => c.json(await computerResources(docker, COMPUTER_IMAGE)));
+app.get("/resources/subscribe", (c) =>
+  streamSSE(c, async (stream) => {
+    const events = (await docker.getEvents({
+      filters: {
+        type: ["container"],
+        event: ["create", "start", "stop", "die", "destroy", "update", "rename"],
+      },
+    })) as Readable;
+    stream.onAbort(() => {
+      events.destroy();
+    });
+    try {
+      await stream.writeSSE({ event: "resources", data: "{}" });
+      let pending = "";
+      for await (const chunk of events) {
+        pending += chunk.toString();
+        let newline = pending.indexOf("\n");
+        while (newline !== -1) {
+          const line = pending.slice(0, newline);
+          pending = pending.slice(newline + 1);
+          newline = pending.indexOf("\n");
+          if (!line) continue;
+          const attributes = JSON.parse(line).Actor?.Attributes ?? {};
+          if (attributes["rakazo.managed"] === "true" || attributes.image === COMPUTER_IMAGE)
+            await stream.writeSSE({ event: "resources", data: "{}" });
+        }
+      }
+    } finally {
+      events.destroy();
+    }
+  }),
+);
+const resourceUpdates = new Set<string>();
+app.post("/computers/:id/resources", async (c) => {
+  const id = c.req.param("id");
+  if (resourceUpdates.has(id)) return c.json({ error: "กำลังปรับทรัพยากรเครื่องนี้ กรุณาลองอีกครั้ง" }, 409);
+  resourceUpdates.add(id);
+  try {
+    const limits = resourceLimits(await c.req.json());
+    const headers = identityHeaders(c);
+    const { container, info } = await managedContainer(id, headers.botId, headers.spaceId);
+    const capacity = await docker.info();
+    if (limits.memoryMb * 1048576 > capacity.MemTotal || limits.cpus > capacity.NCPU)
+      throw new ClientError("BAD_REQUEST", "RAM หรือ CPU เกินทรัพยากรของ Docker Engine");
+    await resizeComputerResources(container, info, limits);
+    return c.json({ ok: true });
+  } catch (error) {
+    if (error instanceof ComputerIdentityError) return c.json({ error: "ไม่พบเครื่องนี้" }, 404);
+    if (error instanceof ClientError)
+      return c.json({ error: error.message }, error.kind === "CONFLICT" ? 409 : 400);
+    logRequestFailure(error);
+    return c.json({ error: "ปรับทรัพยากรไม่สำเร็จ กรุณารีเฟรชแล้วลองอีกครั้ง" }, 503);
+  } finally {
+    resourceUpdates.delete(id);
+  }
+});
 
 app.post("/computers", async (c) => {
   const headers = identityHeaders(c);

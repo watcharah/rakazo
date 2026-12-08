@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { ClientErrorKind } from "@rakazo/core";
+import type { ResourceSnapshot } from "@rakazo/core/resource-admin";
 import { ClientError } from "@rakazo/core/resource-admin";
 
 /** This credential never reaches the browser or shares the admin login's password. */
@@ -41,12 +42,43 @@ export class RakazoUsers {
       url.searchParams.set("q", query.get("q") ?? "");
       url.searchParams.set("page", query.get("page") ?? "1");
     }
+    return this.call(
+      url,
+      action === "list" ? "GET" : "POST",
+      body,
+      action === "remove" ? 16 * 60_000 : 30_000,
+    );
+  }
+
+  async resources(): Promise<ResourceSnapshot> {
+    return this.call(new URL("/api/deployment-admin/computers", this.baseURL), "GET");
+  }
+
+  async resize(body: unknown) {
+    return this.call(new URL("/api/deployment-admin/computers/resize", this.baseURL), "POST", body);
+  }
+
+  async resourceNotifications(signal: AbortSignal) {
+    const response = await fetch(
+      new URL("/api/deployment-admin/computers/subscribe", this.baseURL),
+      {
+        headers: { authorization: `Bearer ${this.token}` },
+        redirect: "error",
+        signal,
+      },
+    );
+    if (!response.ok || !response.body)
+      throw new ClientError("SERVICE_UNAVAILABLE", "เชื่อมต่อการอัปเดต computer ไม่สำเร็จ");
+    return response.body;
+  }
+
+  private async call(url: URL, method: "GET" | "POST", body?: unknown, timeout = 30_000) {
     const response = await fetch(url, {
-      method: action === "list" ? "GET" : "POST",
+      method,
       headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json" },
-      body: action === "list" ? undefined : JSON.stringify(body),
+      body: method === "GET" ? undefined : JSON.stringify(body),
       redirect: "error",
-      signal: AbortSignal.timeout(action === "remove" ? 16 * 60_000 : 30_000),
+      signal: AbortSignal.timeout(timeout),
     });
     const value = response.headers.get("content-type")?.includes("application/json")
       ? await response.json()
@@ -54,6 +86,7 @@ export class RakazoUsers {
     if (!response.ok) {
       const kinds: Partial<Record<number, ClientErrorKind>> = {
         400: "BAD_REQUEST",
+        401: "SERVICE_UNAVAILABLE",
         403: "FORBIDDEN",
         404: "NOT_FOUND",
         409: "CONFLICT",
@@ -62,7 +95,7 @@ export class RakazoUsers {
       const kind = kinds[response.status];
       throw new ClientError(
         kind ?? "SERVICE_UNAVAILABLE",
-        value?.error ?? "เชื่อมต่อระบบผู้ใช้งานไม่สำเร็จ กรุณาลองอีกครั้ง",
+        value?.error ?? "เชื่อมต่อ backend หลักไม่สำเร็จ กรุณาลองอีกครั้ง",
       );
     }
     return value;

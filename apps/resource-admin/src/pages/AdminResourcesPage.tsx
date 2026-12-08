@@ -1,13 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ManagedResource, ResourceSnapshot } from "@rakazo/core/resource-admin";
 import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Badge,
   Button,
   Card,
@@ -33,13 +26,15 @@ import {
   SheetContent,
   SheetTitle,
   SheetTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@rakazo/ui-web";
 import { toast } from "@rakazo/ui-web/components/ui/sonner";
 import {
   Activity,
   Box,
   Check,
-  ChevronRight,
   Cpu,
   HardDrive,
   KeyRound,
@@ -49,15 +44,14 @@ import {
   MemoryStick,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pause,
-  Play,
-  Plus,
   RefreshCw,
   Search,
   Settings2,
   ShieldCheck,
   Sun,
-  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -67,7 +61,7 @@ import { AdminPasswordPage } from "./AdminPasswordPage.js";
 import { AdminUsersPage } from "./AdminUsersPage.js";
 
 const gb = (mb: number) => `${(mb / 1024).toLocaleString("th", { maximumFractionDigits: 2 })} GB`;
-type Editor = "new" | ManagedResource | null;
+type Editor = ManagedResource | null;
 
 export function AdminResourcesPage() {
   const { t } = useLingui();
@@ -87,6 +81,15 @@ export function AdminResourcesPage() {
   const [dark, setDark] = useState(document.documentElement.dataset.theme === "dark");
   const loadSequence = useRef(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem("resource-admin-sidebar-collapsed") === "true",
+  );
+
+  function toggleSidebar() {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    localStorage.setItem("resource-admin-sidebar-collapsed", String(next));
+  }
 
   function signedOut() {
     loadSequence.current++;
@@ -203,7 +206,9 @@ export function AdminResourcesPage() {
   const filtered = resources.filter(
     (resource) =>
       (space === "all" || resource.space === space) &&
-      `${resource.name} ${resource.space}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+      `${resource.name} ${resource.space} ${resource.owner?.name ?? ""} ${resource.owner?.email ?? ""}`
+        .toLocaleLowerCase()
+        .includes(search.toLocaleLowerCase()),
   );
   const nav = [
     { key: "overview", label: t`ภาพรวม`, Icon: LayoutDashboard },
@@ -212,13 +217,13 @@ export function AdminResourcesPage() {
     { key: "password", label: t`เปลี่ยนรหัสผ่าน`, Icon: KeyRound },
   ];
 
-  const sidebarContent = (
+  const sidebarContent = (compact = false) => (
     <>
-      <div className="flex items-center gap-3 px-2 py-3">
-        <div className="grid size-11 place-items-center rounded-xl bg-primary text-primary-foreground">
+      <div className={compact ? "flex justify-center py-3" : "flex items-center gap-3 px-2 py-3"}>
+        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
           <ShieldCheck className="size-6" />
         </div>
-        <div>
+        <div className={compact ? "sr-only" : undefined}>
           <div className="flex items-center gap-2 font-semibold text-heading3">
             Rakazo <Badge variant="secondary">ADMIN</Badge>
           </div>
@@ -227,91 +232,117 @@ export function AdminResourcesPage() {
           </p>
         </div>
       </div>
-      <div className="rounded-xl border border-border bg-muted/40 p-3">
-        <p className="text-label text-muted-foreground">
-          <Trans>พื้นที่ทำงาน</Trans>
-        </p>
-        <div className="mt-2 flex items-center justify-between font-medium">
-          <Trans>ระบบแอดมินแยกชุด</Trans>
-          <ShieldCheck className="size-4" />
-        </div>
-      </div>
       <nav aria-label={t`ศูนย์ผู้ดูแล`} className="space-y-2">
-        <p className="px-3 pt-4 pb-2 text-label text-muted-foreground">
-          <Trans>ศูนย์ผู้ดูแลระบบ</Trans>
-        </p>
         {nav.map(({ key, label, Icon }) => (
-          <a
-            key={key}
-            href={`#${key}`}
-            onClick={() => setMenuOpen(false)}
-            aria-current={view === key ? "page" : undefined}
-            className={`admin-nav ${view === key ? "bg-accent text-foreground font-medium" : "text-muted-foreground"}`}
-          >
-            <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
-            {label}
-            {view === key && <ChevronRight className="ml-auto size-4" aria-hidden="true" />}
-          </a>
+          <Tooltip key={key}>
+            <TooltipTrigger
+              render={
+                <a
+                  href={`#${key}`}
+                  onClick={() => setMenuOpen(false)}
+                  aria-label={label}
+                  aria-current={view === key ? "page" : undefined}
+                  className={`admin-nav ${compact ? "justify-center" : ""} ${view === key ? "bg-accent text-foreground font-medium" : "text-muted-foreground"}`}
+                >
+                  <Icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className={compact ? "sr-only" : "whitespace-nowrap"}>{label}</span>
+                </a>
+              }
+            />
+            <TooltipContent side="right" hidden={!compact}>
+              {label}
+            </TooltipContent>
+          </Tooltip>
         ))}
       </nav>
       <div className="mt-auto space-y-3">
-        <div className="rounded-xl border border-border p-3 text-body-sm">
-          <div className="flex items-center justify-between">
-            <span>Docker Engine</span>
-            <span className={error ? "text-muted-foreground" : "text-foreground"}>
-              {error ? t`ไม่พร้อมใช้งาน` : t`เชื่อมต่อแล้ว`}
-            </span>
+        {!compact && (
+          <div className="rounded-xl border border-border p-3 text-body-sm">
+            <div className="flex items-center justify-between">
+              <span>Docker Engine</span>
+              <span className={error ? "text-muted-foreground" : "text-foreground"}>
+                {error ? t`ไม่พร้อมใช้งาน` : t`เชื่อมต่อแล้ว`}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center justify-between text-muted-foreground">
+              <span>
+                <Trans>การอัปเดต</Trans>
+              </span>
+              <span>
+                <Trans>อัตโนมัติ</Trans>
+              </span>
+            </div>
           </div>
-          <div className="mt-2 flex items-center justify-between text-muted-foreground">
-            <span>
-              <Trans>การอัปเดต</Trans>
-            </span>
-            <span>
-              <Trans>อัตโนมัติ</Trans>
-            </span>
-          </div>
-        </div>
-        <Button
-          variant="secondary"
-          className="w-full justify-start"
-          onClick={() => {
-            const next = !dark;
-            setDark(next);
-            document.documentElement.dataset.theme = next ? "dark" : "light";
-            localStorage.setItem("resource-admin-theme", next ? "dark" : "light");
-          }}
-        >
-          {dark ? <Sun /> : <Moon />}
-          {dark ? t`เปลี่ยนเป็นธีมสว่าง` : t`เปลี่ยนเป็นธีมมืด`}
-        </Button>
-        <Button
-          variant="ghost"
-          className="w-full justify-start"
-          onClick={async () => {
-            try {
-              await api("logout", {});
-              signedOut();
-            } catch {
-              toast.error(t`ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง`);
+        )}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="secondary"
+                size={compact ? "icon" : "default"}
+                className={compact ? "mx-auto flex" : "w-full justify-start"}
+                aria-label={dark ? t`เปลี่ยนเป็นธีมสว่าง` : t`เปลี่ยนเป็นธีมมืด`}
+                onClick={() => {
+                  const next = !dark;
+                  setDark(next);
+                  document.documentElement.dataset.theme = next ? "dark" : "light";
+                  localStorage.setItem("resource-admin-theme", next ? "dark" : "light");
+                }}
+              >
+                {dark ? <Sun /> : <Moon />}
+                <span className={compact ? "sr-only" : undefined}>
+                  {dark ? t`เปลี่ยนเป็นธีมสว่าง` : t`เปลี่ยนเป็นธีมมืด`}
+                </span>
+              </Button>
             }
-          }}
-        >
-          <LogOut />
-          <Trans>ออกจากระบบ</Trans>
-        </Button>
+          />
+          <TooltipContent side="right" hidden={!compact}>
+            {dark ? t`เปลี่ยนเป็นธีมสว่าง` : t`เปลี่ยนเป็นธีมมืด`}
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size={compact ? "icon" : "default"}
+                className={compact ? "mx-auto flex" : "w-full justify-start"}
+                aria-label={t`ออกจากระบบ`}
+                onClick={async () => {
+                  try {
+                    await api("logout", {});
+                    signedOut();
+                  } catch {
+                    toast.error(t`ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง`);
+                  }
+                }}
+              >
+                <LogOut />
+                <span className={compact ? "sr-only" : undefined}>
+                  <Trans>ออกจากระบบ</Trans>
+                </span>
+              </Button>
+            }
+          />
+          <TooltipContent side="right" hidden={!compact}>
+            <Trans>ออกจากระบบ</Trans>
+          </TooltipContent>
+        </Tooltip>
       </div>
     </>
   );
 
   return (
-    <div className="admin-shell">
+    <div className="admin-shell" data-sidebar-collapsed={sidebarCollapsed}>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-background focus:p-4"
       >
         <Trans>ข้ามไปเนื้อหา</Trans>
       </a>
-      <aside className="admin-sidebar hidden min-[1001px]:flex">{sidebarContent}</aside>
+      <aside id="admin-desktop-sidebar" className="admin-sidebar hidden min-[1001px]:flex">
+        {sidebarContent(sidebarCollapsed)}
+      </aside>
       <main id="main" className="min-w-0">
         <header className="admin-header">
           <div className="flex min-w-0 items-center gap-4">
@@ -349,19 +380,28 @@ export function AdminResourcesPage() {
                 >
                   <X aria-hidden="true" />
                 </SheetClose>
-                <div className="admin-sidebar admin-drawer-sidebar">{sidebarContent}</div>
+                <div className="admin-sidebar admin-drawer-sidebar">{sidebarContent()}</div>
               </SheetContent>
             </Sheet>
 
-            <div className="hidden size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card sm:flex">
-              {view === "users" ? (
-                <Users className="size-5" />
-              ) : view === "password" ? (
-                <KeyRound className="size-5" />
-              ) : (
-                <HardDrive className="size-5" />
-              )}
-            </div>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="hidden shrink-0 min-[1001px]:inline-flex"
+                    aria-label={sidebarCollapsed ? t`ขยายเมนู` : t`ย่อเมนู`}
+                    aria-expanded={!sidebarCollapsed}
+                    aria-controls="admin-desktop-sidebar"
+                    onClick={toggleSidebar}
+                  >
+                    {sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+                  </Button>
+                }
+              />
+              <TooltipContent>{sidebarCollapsed ? t`ขยายเมนู` : t`ย่อเมนู`}</TooltipContent>
+            </Tooltip>
             <div>
               <p className="mb-1 text-label text-muted-foreground">
                 {view === "password" || view === "users"
@@ -403,17 +443,15 @@ export function AdminResourcesPage() {
               )}
               <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                 <Metric
-                  label={t`RAM ทั้งหมดในพื้นที่นี้`}
+                  label={t`RAM ของ Docker Engine`}
                   value={snapshot ? gb(snapshot.capacity.memoryMb) : "—"}
-                  detail={t`ขีดจำกัดสำหรับจัดสรร`}
+                  detail={t`ความจุของ Engine`}
                   Icon={HardDrive}
                 />
                 <Metric
                   label={t`RAM ที่จัดสรรแล้ว`}
                   value={snapshot ? gb(allocated.memoryMb) : "—"}
-                  detail={
-                    snapshot ? t`เหลือ ${gb(snapshot.capacity.memoryMb - allocated.memoryMb)}` : "—"
-                  }
+                  detail={snapshot ? t`ขีดจำกัดรวมของ computer` : "—"}
                   Icon={MemoryStick}
                 />
                 <Metric
@@ -432,7 +470,7 @@ export function AdminResourcesPage() {
               {view === "overview" ? (
                 <Card className="p-5">
                   <SectionHeading as="h2" variant="heading">
-                    <Trans>การจัดสรรตามแผนก</Trans>
+                    <Trans>การจัดสรรตามพื้นที่</Trans>
                   </SectionHeading>
                   {spaces.length === 0 ? (
                     <Empty>
@@ -440,7 +478,7 @@ export function AdminResourcesPage() {
                         <Trans>ยังไม่มีทรัพยากร</Trans>
                       </EmptyTitle>
                       <EmptyDescription>
-                        <Trans>เพิ่มเครื่องในหน้าจัดสรร RAM / CPU</Trans>
+                        <Trans>ยังไม่มี computer ในระบบหลัก</Trans>
                       </EmptyDescription>
                     </Empty>
                   ) : (
@@ -471,7 +509,6 @@ export function AdminResourcesPage() {
                       <SectionHeading as="h2" variant="heading">
                         <Trans>เครื่องทั้งหมด</Trans>
                       </SectionHeading>
-                      <p className="mt-1 text-body-sm text-muted-foreground">{t`${resources.length} เครื่องในพื้นที่นี้`}</p>
                     </div>
                     <div className="flex gap-2">
                       <Button variant="secondary" disabled={loading} onClick={load}>
@@ -480,16 +517,12 @@ export function AdminResourcesPage() {
                         />
                         <Trans>รีเฟรช</Trans>
                       </Button>
-                      <Button disabled={!snapshot || !!error} onClick={() => setEditor("new")}>
-                        <Plus />
-                        <Trans>เพิ่มเครื่อง</Trans>
-                      </Button>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-end gap-3 border-y border-border bg-muted/30 px-5 py-4">
                     <Field className="min-w-48 flex-1">
                       <FieldLabel htmlFor="resource-search">
-                        <Trans>ค้นหาเครื่องหรือแผนก</Trans>
+                        <Trans>ค้นหาคอนเทนเนอร์ เจ้าของ หรือพื้นที่</Trans>
                       </FieldLabel>
                       <div className="relative">
                         <Search
@@ -507,13 +540,13 @@ export function AdminResourcesPage() {
                     </Field>
                     <Field className="w-full sm:w-48">
                       <FieldLabel htmlFor="space-filter">
-                        <Trans>แผนก</Trans>
+                        <Trans>พื้นที่</Trans>
                       </FieldLabel>
                       <OptionSelect
                         id="space-filter"
                         value={space}
                         options={[
-                          { value: "all", label: t`ทุกแผนก` },
+                          { value: "all", label: t`ทุกพื้นที่` },
                           ...spaces.map((name) => ({ value: name, label: name })),
                         ]}
                         onValueChange={setSpace}
@@ -526,7 +559,10 @@ export function AdminResourcesPage() {
                         <thead>
                           <tr>
                             <th>
-                              <Trans>เครื่อง / แผนก</Trans>
+                              <Trans>คอนเทนเนอร์ / พื้นที่</Trans>
+                            </th>
+                            <th>
+                              <Trans>เจ้าของเครื่อง</Trans>
                             </th>
                             <th>
                               <Trans>สถานะ</Trans>
@@ -543,7 +579,7 @@ export function AdminResourcesPage() {
                         <tbody>
                           {filtered.map((resource) => (
                             <tr key={resource.id}>
-                              <td data-label={t`เครื่อง / แผนก`}>
+                              <td data-label={t`คอนเทนเนอร์ / พื้นที่`}>
                                 <div className="flex items-center gap-3">
                                   <div className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-muted/50">
                                     <Box className="size-4 text-muted-foreground" />
@@ -555,6 +591,19 @@ export function AdminResourcesPage() {
                                     </p>
                                   </div>
                                 </div>
+                              </td>
+                              <td data-label={t`เจ้าของเครื่อง`}>
+                                <p className="font-medium break-words">
+                                  {resource.owner?.name ?? "—"}
+                                </p>
+                                <p className="mt-1 text-body-sm text-muted-foreground break-words">
+                                  {resource.owner?.email}
+                                </p>
+                                {resource.shared && (
+                                  <Badge variant="secondary" className="mt-1">
+                                    <Trans>เครื่องร่วมในพื้นที่</Trans>
+                                  </Badge>
+                                )}
                               </td>
                               <td data-label={t`สถานะ`}>
                                 <span
@@ -572,13 +621,9 @@ export function AdminResourcesPage() {
                                 <span className="font-medium tabular-nums">
                                   {gb(resource.memoryMb)}
                                 </span>
-                                <p className="mt-1 text-body-sm text-muted-foreground">
-                                  {resource.memoryMb.toLocaleString()} MB
-                                </p>
                               </td>
                               <td data-label="CPU">
                                 <span className="inline-flex items-center gap-2 tabular-nums">
-                                  <Cpu className="size-4 text-muted-foreground" />
                                   {resource.cpus} vCPU
                                 </span>
                               </td>
@@ -592,23 +637,6 @@ export function AdminResourcesPage() {
                                   >
                                     <Settings2 />
                                     <Trans>แก้ไข</Trans>
-                                  </Button>
-                                  <Button
-                                    variant="secondary"
-                                    disabled={!!pending || !!error}
-                                    aria-label={
-                                      resource.state === "running"
-                                        ? t`หยุด ${resource.name}`
-                                        : t`เปิด ${resource.name}`
-                                    }
-                                    onClick={() =>
-                                      mutate(resource.state === "running" ? "stop" : "start", {
-                                        id: resource.id,
-                                      })
-                                    }
-                                  >
-                                    {resource.state === "running" ? <Pause /> : <Play />}
-                                    {resource.state === "running" ? t`หยุด` : t`เปิด`}
                                   </Button>
                                 </div>
                               </td>
@@ -624,29 +652,21 @@ export function AdminResourcesPage() {
                           <Box />
                         </EmptyMedia>
                         <EmptyTitle>
-                          {resources.length ? t`ไม่พบเครื่องที่ค้นหา` : t`เริ่มต้นด้วยเครื่องแรก`}
+                          {resources.length ? t`ไม่พบเครื่องที่ค้นหา` : t`ยังไม่มี computer ในระบบหลัก`}
                         </EmptyTitle>
                         <EmptyDescription>
                           {resources.length
-                            ? t`ลองเปลี่ยนคำค้นหาหรือแผนก`
-                            : t`เพิ่มคอนเทนเนอร์และกำหนด RAM / CPU สำหรับแผนกของคุณ`}
+                            ? t`ลองเปลี่ยนคำค้นหาหรือพื้นที่`
+                            : t`เครื่องจะแสดงเมื่อผู้ใช้เปิด computer ในแอป`}
                         </EmptyDescription>
                       </EmptyHeader>
                     </Empty>
                   )}
                   <div className="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-3 text-body-sm text-muted-foreground">
                     <span>{t`แสดง ${filtered.length} จาก ${resources.length} เครื่อง`}</span>
-                    <span>
-                      <Trans>ปรับทรัพยากรได้ขณะเครื่องทำงาน</Trans>
-                    </span>
                   </div>
                 </Card>
               )}
-              <p className="text-body-sm text-muted-foreground">
-                <Trans>
-                  เครื่องในหน้านี้เป็นคอนเทนเนอร์ Docker สำหรับจัดสรรทรัพยากร ไม่ใช่เครื่องเสมือนเต็มระบบ
-                </Trans>
-              </p>
             </>
           )}
         </div>
@@ -692,19 +712,15 @@ function ResourceEditor({
   onClose,
   onSave,
 }: {
-  target: Exclude<Editor, null>;
+  target: ManagedResource;
   pending: boolean;
   onClose: () => void;
   onSave: (action: string, body: unknown) => Promise<boolean>;
 }) {
   const { t } = useLingui();
-  const existing = target === "new" ? null : target;
-  const [requestId] = useState(() => crypto.randomUUID());
-  const [name, setName] = useState(existing?.name ?? "");
-  const [space, setSpace] = useState(existing?.space ?? "");
-  const [memory, setMemory] = useState(existing?.memoryMb ?? 1024);
-  const [cpus, setCpus] = useState(String(existing?.cpus ?? 1));
-  const [confirm, setConfirm] = useState(false);
+  const [memory, setMemory] = useState(target.memoryMb);
+  const [cpus, setCpus] = useState(String(target.cpus));
+  const running = target.state === "running";
   return (
     <Dialog
       open
@@ -714,17 +730,15 @@ function ResourceEditor({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{existing ? t`แก้ไขทรัพยากร: ${existing.name}` : t`เพิ่มเครื่อง`}</DialogTitle>
+          <DialogTitle>{t`ปรับ RAM / CPU: ${target.name}`}</DialogTitle>
         </DialogHeader>
         <form
           onSubmit={async (event) => {
             event.preventDefault();
             if (
-              await onSave(existing ? "resize" : "create", {
-                id: existing?.id,
-                requestId,
-                name,
-                space,
+              await onSave("resize", {
+                id: target.id,
+                providerRef: target.providerRef,
                 memoryMb: memory,
                 cpus: Number(cpus),
               })
@@ -733,63 +747,25 @@ function ResourceEditor({
           }}
         >
           <FieldGroup>
-            {!existing && (
-              <>
-                <Field>
-                  <FieldLabel htmlFor="machine-name">
-                    <Trans>ชื่อเครื่อง</Trans>
-                  </FieldLabel>
-                  <Input
-                    id="machine-name"
-                    required
-                    maxLength={64}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    autoComplete="off"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="machine-space">
-                    <Trans>แผนก</Trans>
-                  </FieldLabel>
-                  <Input
-                    id="machine-space"
-                    required
-                    maxLength={64}
-                    value={space}
-                    onChange={(event) => setSpace(event.target.value)}
-                  />
-                </Field>
-              </>
-            )}
             <Field>
               <FieldLabel htmlFor="machine-memory">
                 <Trans>RAM (MB)</Trans>
               </FieldLabel>
-              <fieldset className="flex flex-wrap gap-2" aria-label={t`RAM สำเร็จรูป`}>
-                {[1024, 2048, 4096, 8192].map((value) => (
-                  <Button
-                    key={value}
-                    type="button"
-                    variant="secondary"
-                    aria-pressed={memory === value}
-                    onClick={() => setMemory(value)}
-                    className="aria-pressed:ring-2 aria-pressed:ring-ring"
-                  >
-                    {gb(value)}
-                  </Button>
-                ))}
-              </fieldset>
               <Input
                 id="machine-memory"
                 type="number"
-                min={256}
+                min={running ? target.memoryMb : 256}
                 max={65536}
                 step={256}
                 required
                 value={memory}
                 onChange={(event) => setMemory(Number(event.target.value))}
               />
+              {running && (
+                <p className="text-body-sm text-muted-foreground">
+                  <Trans>เพิ่ม RAM ได้ทันที หากต้องการลด RAM ให้หยุด computer จากแอปก่อน</Trans>
+                </p>
+              )}
             </Field>
             <Field>
               <FieldLabel htmlFor="machine-cpu">CPU (vCPU)</FieldLabel>
@@ -802,17 +778,6 @@ function ResourceEditor({
                 )}
               />
             </Field>
-            {existing && (
-              <Button
-                type="button"
-                variant="destructive-secondary"
-                disabled={pending || existing.state === "running"}
-                onClick={() => setConfirm(true)}
-              >
-                <Trash2 />
-                {existing.state === "running" ? t`หยุดเครื่องก่อนลบ` : t`ลบเครื่อง`}
-              </Button>
-            )}
           </FieldGroup>
           <DialogFooter className="mt-6">
             <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
@@ -820,36 +785,11 @@ function ResourceEditor({
             </Button>
             <Button type="submit" disabled={pending}>
               {pending && <LoaderCircle className="animate-spin motion-reduce:animate-none" />}
-              {pending ? t`กำลังบันทึก…` : existing ? t`บันทึก` : t`สร้างเครื่อง`}
+              {pending ? t`กำลังบันทึก…` : t`บันทึก`}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t`ลบเครื่อง ${name}?`}</AlertDialogTitle>
-            <AlertDialogDescription>
-              <Trans>ข้อมูลในเครื่องจะถูกลบถาวร</Trans>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>
-              <Trans>ยกเลิก</Trans>
-            </AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={pending}
-              onClick={async () => {
-                if (await onSave("remove", { id: existing?.id })) onClose();
-              }}
-            >
-              <Trash2 />
-              <Trans>ลบเครื่อง</Trans>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Dialog>
   );
 }
