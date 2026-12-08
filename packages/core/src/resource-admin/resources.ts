@@ -12,7 +12,7 @@ export type ManagedResource = ResourceLimits & {
   owner?: { name: string; email: string };
   shared?: boolean;
 };
-export type ComputerResource = ResourceLimits & {
+type ComputerResource = ResourceLimits & {
   id: string;
   name: string;
   botId: string;
@@ -42,7 +42,7 @@ export interface ResourceBackend {
   notifications?(signal: AbortSignal): Promise<ReadableStream<Uint8Array>>;
 }
 
-export class ResourceInputError extends ClientError {
+class ResourceInputError extends ClientError {
   constructor(message: string) {
     super("BAD_REQUEST", message);
   }

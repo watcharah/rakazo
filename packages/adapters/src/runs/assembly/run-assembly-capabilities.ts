@@ -12,7 +12,13 @@ import {
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
 } from "@rakazo/core";
-import { mayBeChannelMessage, parseComputerMode } from "@rakazo/db";
+import {
+  isPrivateBot,
+  mayBeChannelMessage,
+  mayCreateBots,
+  PrivateChatComputerOffError,
+  parseComputerMode,
+} from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { createApprovedEffectReplayQueue } from "../../approvals/approval-effect.js";
 import { appendOutsideText, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
@@ -104,7 +110,8 @@ export async function startTurnModel(
 ) {
   const { deps, run, runId, workerId, fence, attempt, secrets: runSecrets } = hold;
   const { pinnedComputerFailure, pinnedComputerModels } = parts.saved;
-  const { bot, main, modelChoice, overrideCredential, settings } = parts.records;
+  const { bot, main, modelChoice, modelLocked, lockedTurnError, overrideCredential, settings } =
+    parts.records;
   const runDeployment = deps.deploymentModelConfigured ? resolveDeploymentModel() : null;
   const defaults = {
     settings,
@@ -116,7 +123,7 @@ export async function startTurnModel(
   const runtimeFallback = runtimeFallbackModel(deps.runtime);
   const pinError =
     !pinnedComputerModels &&
-    run.modelPinned &&
+    (run.modelPinned || modelLocked) &&
     !(
       (await modelCreditBillingEnabled(deps)) &&
       (modelChoice.modelProvider === runDeployment?.provider ||
@@ -166,8 +173,8 @@ export async function startTurnModel(
       });
     }
   };
-  if (pinnedComputerFailure) {
-    await failRunBeforeModel(pinnedComputerFailure, true);
+  if (pinnedComputerFailure || lockedTurnError) {
+    await failRunBeforeModel((pinnedComputerFailure ?? lockedTurnError)!, !lockedTurnError);
     return;
   }
   if (pinError) {
@@ -176,7 +183,7 @@ export async function startTurnModel(
   }
   if (
     !pinnedComputerModels &&
-    run.modelPinned &&
+    (run.modelPinned || modelLocked) &&
     (selected.provider !== modelChoice.modelProvider || selected.id !== modelChoice.modelId)
   ) {
     await failRunBeforeModel(PINNED_PROVIDER_NOT_CONNECTED, true);
@@ -186,11 +193,12 @@ export async function startTurnModel(
   const registerRunSecrets = (values: string[]) => runSecrets.push(...values);
   const backups = runModelBackups(
     deps,
-    run,
+    { ...run, modelPinned: run.modelPinned || modelLocked },
     defaults,
     scripted,
     registerRunSecrets,
-    selected.fixedPersonalConnection ||
+    modelLocked ||
+      selected.fixedPersonalConnection ||
       selected.connectionId?.startsWith(ORGANIZATION_MODEL_CONNECTION_PREFIX),
   );
   const started = await startRunModel(
@@ -244,7 +252,9 @@ export async function prepareRunComputer(
   },
 ) {
   const { deps, run, runId, computerUse } = hold;
-  const { bot } = parts.records;
+  const { bot, privateMemberUserId } = parts.records;
+  // A private bot's shared computer is off for every chat, its groups' included.
+  const computerOff = Boolean(privateMemberUserId) || isPrivateBot(bot);
   const { context, runAbortController } = parts.connected;
   const { currentTurnMessage, history, historyMessages, turnBlocks } = parts.turnContext;
   const { resolved, runModelId, runModelProvider } = parts.model;
@@ -262,6 +272,7 @@ export async function prepareRunComputer(
   const earlierFiles = createEarlierFileQueue();
   const runComputer = lazyRunComputer(
     async () => {
+      if (computerOff) throw new PrivateChatComputerOffError();
       if (!hold.computerLease) {
         hold.computerLease = await waitForRunComputerLease(
           deps.prisma,
@@ -297,7 +308,7 @@ export async function prepareRunComputer(
   );
   const computerKind =
     (await deps.sandbox.provisionKind?.(storedComputer.homeKey)) ?? storedComputer.kind;
-  const computerAvailable = !sandboxKindCapabilities(computerKind).unavailable;
+  const computerAvailable = !computerOff && !sandboxKindCapabilities(computerKind).unavailable;
   const workspaceCheckpoint = createRunWorkspaceCheckpoint(
     async () => {
       if (!runComputer.ready) return;
@@ -705,6 +716,7 @@ export async function selectRunTools(
     ticketBoardEnabled,
     unknownChannelSourceId,
     ownerComputerRoutine,
+    privateMemberUserId,
   } = parts.records;
   const { connectedPlugins, semanticMemory } = parts.connected;
   const { discovered, groupReplyOptional, history, semanticMemoryEnabled } = parts.turnContext;
@@ -769,18 +781,6 @@ export async function selectRunTools(
     ...selectBuiltinToolsForRun({
       ticketBoardEnabled,
       ...(await phoneCallToolAccess(deps, run, parts)),
-      // A call rings the bot's own person in its own app chat, and only once they set up a voice
-      // provider; other members of a shared Space reach it by message for now.
-      phoneCallsEnabled:
-        deps.phoneCallsEnabled &&
-        run.userId === bot.userId &&
-        !conversationThread.externalConversationId &&
-        Boolean(
-          await deps.prisma.userVoiceCredential.findFirst({
-            where: { userId: run.userId },
-            select: { id: true },
-          }),
-        ),
       historyRetrievalEnabled: contextStrategy !== "current" && !unknownChannelSourceId,
       historyMyChats: myChatsAllowed,
       ownPromptOnly: ownerComputerRoutine,
@@ -813,8 +813,10 @@ export async function selectRunTools(
         ? [...(bot.disabledBuiltinTools ?? []), "handoff_to_bot"]
         : bot.disabledBuiltinTools,
       fleetManagement: bot.fleetManagement,
+      createBotsAllowed: await mayCreateBots(deps.prisma, run),
       hasTeammates: teammates.length > 0,
       hasGroups: otherGroups.length > 0,
+      privateChat: Boolean(privateMemberUserId),
       followUpFromUser: sourceMessage?.role === "user",
       userComputer: userComputerShell,
       userComputerScreen,
@@ -830,6 +832,7 @@ export async function selectRunTools(
     // open, approve or use one.
     ...(run.userId === bot.userId &&
     !ownerComputerRoutine &&
+    !privateMemberUserId &&
     offersAgentConnectionTools({
       hasMessagingIdentity,
       crossSpaceCommunication: bot.crossSpaceCommunication === true,
@@ -926,6 +929,3 @@ export async function selectRunTools(
 }
 
 export type SelectedRunTools = Awaited<ReturnType<typeof selectRunTools>>;
-
-export type { ComputerInstructions } from "./run-computer-instructions.js";
-export { loadComputerInstructions } from "./run-computer-instructions.js";

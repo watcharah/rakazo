@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import type { Panel } from "../../pages/shell/right-panel-state";
 
 export type AsidePageMode = "read" | "edit";
-export type AsidePageRequest = { pageId: string; title: string; mode: AsidePageMode };
+type AsidePageRequest = { pageId: string; title: string; mode: AsidePageMode };
 
 export function useAsidePages(setPanel: (panel: Panel) => void) {
   const [request, setRequest] = useState<AsidePageRequest | null>(null);

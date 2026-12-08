@@ -132,6 +132,7 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   space_setting_overrides: bySpace,
   notification_preferences: bySpace,
   space_memory_configs: bySpace,
+  space_policies: bySpace,
 
   // Bots, chats and work
   bots: bySpace,
@@ -191,6 +192,10 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   memory_documents: bySpace,
   memory_revisions: {
     space: `"documentId" IN (SELECT d.id FROM memory_documents d WHERE d."spaceId" = ANY($1))`,
+  },
+  member_memory_documents: bySpace,
+  member_memory_revisions: {
+    space: `"documentId" IN (SELECT d.id FROM member_memory_documents d WHERE d."spaceId" = ANY($1))`,
   },
   artifacts: bySpace,
   pages: bySpace,
@@ -305,6 +310,7 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   messaging_link_codes: { skip: TRANSIENT, ...leftWith(IN_SPACES) },
   meeting_calendar_authorizations: { skip: TRANSIENT, ...leftWith(IN_SPACES) },
   messaging_outbound: { skip: QUEUED, ...leftWith(`"threadId" IN (${SPACE_THREADS})`) },
+  messaging_delivery_receipts: { skip: TRANSIENT },
   computer_execution_leases: {
     skip: "a computer's lease ends with the run that held it",
     ...leftWith(`"computerId" IN (${SPACE_COMPUTERS})`),

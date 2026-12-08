@@ -50,24 +50,20 @@ export async function loadComputerInstructions(
     disabledBuiltinTools,
     offeredToolNames,
   );
-  const hostEnvironment =
-    sandboxKindCapabilities(computerKind).nativeShell && deps.sandbox.environment
-      ? await bestEffort(
-          "read host computer environment",
-          deps.sandbox.environment(
-            {
-              id: storedComputer.providerRef ?? storedComputer.id,
-              botId: storedComputer.homeKey,
-              kind: computerKind,
-              providerRef: storedComputer.providerRef ?? "",
-            },
-            {
-              ...context,
-              signal: deadlineSignal(2000, context.signal),
-            },
-          ),
-        )
-      : undefined;
+  const hostEnvironment = sandboxKindCapabilities(computerKind).nativeShell
+    ? await bestEffort(
+        "read host computer environment",
+        deps.sandbox.environment?.(
+          {
+            id: storedComputer.providerRef ?? storedComputer.id,
+            botId: storedComputer.homeKey,
+            kind: computerKind,
+            providerRef: storedComputer.providerRef ?? "",
+          },
+          { ...context, signal: deadlineSignal(2000, context.signal) },
+        ),
+      )
+    : undefined;
   const hostInstruction = hostEnvironment
     ? hostComputerInstruction(computerKind, hostEnvironment)
     : undefined;

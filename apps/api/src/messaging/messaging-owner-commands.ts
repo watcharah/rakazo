@@ -1,5 +1,5 @@
 import type { MessagingInboundMessage } from "@rakazo/adapter-kit";
-import { ownerStopKey } from "@rakazo/adapters";
+import { linkedChatThread, ownerStopKey } from "@rakazo/adapters";
 import type { MessagingCommand } from "@rakazo/core";
 import type { Prisma } from "@rakazo/db";
 import {
@@ -30,6 +30,9 @@ export async function tryRedeemLinkCode(
 ): Promise<boolean> {
   const code = normalizeMessagingLinkCode(event.content);
   if (!code) return false;
+  const inboundAt = event.sentAt
+    ? new Date(Math.min(event.sentAt.getTime(), Date.now()))
+    : new Date();
   const redeemed = await redeemMessagingLinkCode(
     deps.prisma,
     {
@@ -38,6 +41,7 @@ export async function tryRedeemLinkCode(
       address: event.from,
       displayName: senderName(event),
       dmThreadId: event.threadId,
+      inboundAt,
       spaceId: event.installationSpaceId,
       installationId: event.installationId,
     },
@@ -76,10 +80,8 @@ export async function stopOwnerWork(
   identity: IdentityRow,
   event: MessagingInboundMessage,
 ): Promise<void> {
-  const thread = await deps.prisma.thread.findFirstOrThrow({
-    where: { botId: identity.botId },
-    select: { id: true },
-  });
+  const thread = await linkedChatThread(deps.prisma, identity);
+  if (!thread) throw new Error(`messaging identity ${identity.id} has no thread`);
   const key = ownerStopKey(identity.id, event.handle);
   const target = { kind: "bot", botId: identity.botId, threadId: thread.id } as const;
   const stop = await deps.prisma.$transaction(async (tx) => {
@@ -112,7 +114,7 @@ export function latestPrompt(deps: MessagingInboundDeps, identity: IdentityRow) 
 type LatestPrompt = Awaited<ReturnType<typeof latestPrompt>>;
 
 /** How long a channel invite or connection request can be answered by text. */
-export const TEXT_ANSWER_WINDOW_MS = 24 * 60 * 60 * 1000;
+const TEXT_ANSWER_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The one request a bare YES or NO answers: the request whose prompt was the newest message this
@@ -219,11 +221,16 @@ export async function applyOwnerCommand(
   }
 
   const connectedKey = `command:connected:${target.connection.id}`;
-  const requesterIdentity = approved
+  const rawRequesterIdentity = approved
     ? await deps.prisma.messagingIdentity.findUnique({
         where: { botId: target.connection.requesterBotId },
       })
     : null;
+  const requesterIdentity =
+    rawRequesterIdentity &&
+    (await deps.delivery.allowsUnsolicitedDirect?.(rawRequesterIdentity.provider)) !== false
+      ? rawRequesterIdentity
+      : null;
   const key = `command:${command}:${target.connection.id}`;
   const claimed = await deps.prisma.$transaction(async (tx) => {
     // The claim holds the connection row lock through commit, so a revoke

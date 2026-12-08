@@ -90,6 +90,7 @@ export async function onToolCalled(
   // A step without a note of its own replaces the earlier one in the live view, so its status
   // lines show again.
   if (!heldNote) reply.narrationStatusShowing = false;
+  reply.assistantTurnText = "";
   reply.textSinceLastStep = "";
   reply.assistantTurnBreakPending = true;
   await deps.events.append({

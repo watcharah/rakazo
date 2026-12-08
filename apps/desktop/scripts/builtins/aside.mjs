@@ -4,7 +4,7 @@ import path from "node:path";
 import { build } from "esbuild";
 
 /** node-pty 1.1.0's macOS prebuilt helpers ship without their executable bits. */
-export async function prepareTerminal() {
+async function prepareTerminal() {
   const require = createRequire(import.meta.url);
   const root = path.dirname(require.resolve("node-pty/package.json"));
   for (const arch of ["arm64", "x64"]) {

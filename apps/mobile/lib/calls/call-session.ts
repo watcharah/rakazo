@@ -3,7 +3,7 @@ import type { BotAvatarSet } from "@rakazo/contracts";
 import type { CallExchange } from "@rakazo/core";
 import {
   AiConsentBlocked,
-  abortableDelay,
+  CALL_ECHO_GUARD_MS,
   callClientNonce,
   callRunStatus,
   callTurn,
@@ -111,10 +111,8 @@ let state: CallState | null = null;
 let callSessionGeneration = 0;
 /** Shared by every message this call sends, so the thread can group one call's exchange. */
 let callId = "";
-/** Requests for this call that must persist before its server-side hang-up. */
+/** Requests for this call that must persist before its server-side hang-up, and the hang-ups. */
 const callSends = createCallSendTracker();
-/** Hang-ups this session still owes its server; a sign-out waits briefly for them to land. */
-const hangUps = new Set<Promise<void>>();
 /** The run this call's last turn started: replies to anything else are not spoken. */
 let callRunId: string | null = null;
 let deps: CallDeps = ownDeps();
@@ -251,6 +249,8 @@ export function startCall(
     switchBot?: (text: string) => CallSwitch | undefined;
     /** The session the caller's setup began in; no call starts once it has changed. */
     session?: number;
+    /** The chat the call was placed from; a turn after the bot moves this person elsewhere ends it. */
+    threadId?: string;
   },
   overrides: Partial<CallDeps> = {},
 ): string | undefined {
@@ -263,7 +263,7 @@ export function startCall(
   // after the caller read `autoLanguage` stands.
   const choices = callAutoLanguageChoices();
   if ((call.autoLanguageChoices ?? choices) === choices) chosenAutoLanguage = autoLanguage;
-  deps = { ...ownDeps(call.requestContext), ...overrides };
+  deps = { ...ownDeps(call.requestContext, call.threadId), ...overrides };
   switchBot = call.switchBot;
   callRunId = null;
   canTranscribe = call.transcribe ?? !autoLanguage;
@@ -338,11 +338,7 @@ export function endCall(): void {
     const { botId } = state;
     const closingCallId = callId;
     const closeServerCall = deps.endCall;
-    const closed = callSends.closeAfterSends(closingCallId, () =>
-      closeServerCall(botId, closingCallId),
-    );
-    hangUps.add(closed);
-    void closed.then(() => hangUps.delete(closed));
+    void callSends.closeAfterSends(closingCallId, () => closeServerCall(botId, closingCallId));
   }
   if (state) {
     deps.waitSound("release");
@@ -370,11 +366,6 @@ export function endCall(): void {
   emit();
 }
 
-/** Quiet gap between playback ending and opening an uncancelled microphone (speaker/reverb tail). */
-export const ECHO_GUARD_MS = 600;
-/** How long a sign-out or server switch waits for the hang-up before it continues anyway. */
-export const SIGN_OUT_HANG_UP_MS = 3_000;
-
 function clearEchoGuard(): void {
   if (!guardTimer) return;
   clearTimeout(guardTimer);
@@ -386,20 +377,18 @@ function guardThenListen(): void {
   guardTimer = setTimeout(() => {
     guardTimer = null;
     void listen();
-  }, ECHO_GUARD_MS);
+  }, CALL_ECHO_GUARD_MS);
 }
 
 /**
- * Hangs up while the session still exists, waiting at most `SIGN_OUT_HANG_UP_MS` for pending
+ * Hangs up while the session still exists, waiting at most `CALL_HANG_UP_WAIT_MS` for pending
  * sends and the hang-up. What follows — a sign-out or a server switch — discards the session,
  * so a hang-up still queued after that is dropped: by then its request may carry no one's or
  * another user's token.
  */
 export async function endCallBeforeSessionEnd(): Promise<void> {
   endCall();
-  const landed = new AbortController();
-  void Promise.all(hangUps).then(() => landed.abort());
-  await abortableDelay(SIGN_OUT_HANG_UP_MS, landed.signal);
+  await callSends.closesSettled();
 }
 
 // A server switch discards the old server's session; the call hangs up on it first.
@@ -909,11 +898,12 @@ function onCallEnded(ended: CallEnded): void {
 }
 
 /** This call's production deps; a hang-up or a newer call leaves them inert. */
-function ownDeps(requestContext?: ApiRequestContext): CallDeps {
+function ownDeps(requestContext?: ApiRequestContext, threadId?: string): CallDeps {
   const ownCallId = callId;
   return productionDeps({
     callId: ownCallId,
     autoLanguage: () => autoLanguage,
+    threadId,
     generation: callSessionGeneration,
     requestContext,
     // The server rejected this call's session: stop listening instead of opening the

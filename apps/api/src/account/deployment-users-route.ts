@@ -19,7 +19,7 @@ import { deploymentAdminAuth } from "./deployment-admin-auth.js";
 import { deleteOperatorAccount } from "./operator-account-deletion.js";
 
 /** Only the independently authenticated admin backend holds this deployment-scoped key. */
-export function mountDeploymentUsers(parent: Hono, users: DeploymentUsers, token?: string) {
+function mountDeploymentUsers(parent: Hono, users: DeploymentUsers, token?: string) {
   const app = new Hono();
   app.onError((error, c) =>
     error instanceof ClientError

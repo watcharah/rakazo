@@ -3,7 +3,7 @@ import * as z from "zod";
 export const PAGE_TEXT_EDIT_MAX_LENGTH = 8192;
 export const PAGE_TEXT_EDITS_MAX = 500;
 
-export const PageTextEditSchema = z.strictObject({
+const PageTextEditSchema = z.strictObject({
   path: z.array(z.number().int().min(0).max(10000)).min(1).max(64),
   before: z.string().min(1).max(PAGE_TEXT_EDIT_MAX_LENGTH),
   after: z.string().max(PAGE_TEXT_EDIT_MAX_LENGTH),

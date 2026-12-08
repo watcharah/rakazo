@@ -27,7 +27,12 @@ import {
   mcpOAuthStatePrefix,
   parseMcpOAuthAuthorizationParams,
 } from "@rakazo/contracts";
-import { ClientError, mcpOAuthIssuerHint, readBoundedResponseBytes } from "@rakazo/core";
+import {
+  ClientError,
+  isAbortError,
+  mcpOAuthIssuerHint,
+  readBoundedResponseBytes,
+} from "@rakazo/core";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import {
   personalOrOrganizationItemIn,
@@ -451,7 +456,7 @@ export class StoredMcpOAuthProvider implements OAuthClientProvider {
         await bestEffort(
           "renew MCP access token",
           refresh.catch((error: unknown) => {
-            if (error instanceof Error && error.name === "AbortError") throw error;
+            if (isAbortError(error)) throw error;
             const reason =
               error instanceof OAuthError
                 ? error.errorCode
@@ -1364,6 +1369,10 @@ export class McpOAuthBroker {
     state: string;
     spaceId: string;
     userId: string;
+    /** Refuses a server the caller may no longer sign in, before the code is spent. */
+    checkServer?: (serverId: string) => Promise<void>;
+    /** Allows the server in the transaction that records the sign-in, so a failed one allows nothing. */
+    allowServer?: (tx: Prisma.TransactionClient, serverId: string) => Promise<void>;
   }): Promise<{ serverId: string; revision: number; botId: string | null; card?: McpOAuthCard }> {
     await this.sweepExpiredPending();
     if (input.state !== input.sessionId) {
@@ -1434,6 +1443,7 @@ export class McpOAuthBroker {
         expiry: undefined,
       };
     }
+    await input.checkServer?.(pending.serverId);
     // Consume the session up front so a failed token exchange cannot be
     // retried with a replayed code; the user starts a fresh flow instead.
     this.pending.delete(input.sessionId);
@@ -1493,7 +1503,11 @@ export class McpOAuthBroker {
     // default transaction timeout.
     const { revision } = await withRefreshLock(
       this.prisma,
-      (tx) => lockMcpOAuthMaterial(tx, pending.serverId),
+      async (tx) => {
+        // Policy first: a policy save can wait on a server edit that waits for the material lock.
+        await input.allowServer?.(tx, pending.serverId);
+        await lockMcpOAuthMaterial(tx, pending.serverId);
+      },
       async (tx) => {
         const endpoint = pending.stdio ? null : pending.endpoint;
         const snapshot = await this.snapshot(tx, pending.serverId, input, endpoint);

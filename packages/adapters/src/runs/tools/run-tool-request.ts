@@ -533,6 +533,11 @@ export async function prepareToolRequest(
     args = rest;
   }
   const managedRoutines = reachesManagedRoutines(name, args);
+  if (
+    ctx.privateMemberUserId &&
+    (managedRoutines || (name === "update_bot" && argumentGiven(args.bot_id)))
+  )
+    return refusal("private_chat_other_bot", "A private chat reaches only this bot.");
   const fleetWrite =
     FLEET_WRITE_TOOL_NAMES_SET.has(name) ||
     name === "archive_bot" ||
@@ -820,16 +825,10 @@ function uncheckedPress(why: UncheckedPress): { error: string } {
   }
 }
 
-/**
- * Settings that change what this bot runs on, how it speaks or how it works; only the owner's chat
- * sets them, and Auto Review checks them after outside content.
- */
+/** Owner-controlled model, voice and workflow settings, reviewed after outside content. */
 const OWNER_SETTINGS = ["model", "thinkingLevel", "voice", "readAloud", ...BOT_SETTING_ARGS];
 
-/**
- * Everything a bot may change on itself. Credentials, access, approvals and turning tools back
- * on stay in Settings.
- */
+/** Fields a bot can change itself; credentials, access, approvals and tools stay in Settings. */
 const OWN_FIELDS = new Set([
   ...OWNER_SETTINGS,
   "name",

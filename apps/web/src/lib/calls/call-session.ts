@@ -2,17 +2,20 @@ import { t } from "@lingui/core/macro";
 import type { BotAvatarSet, ProductEvent, ThreadMessage, ThreadSnapshot } from "@rakazo/contracts";
 import type { CallExchange } from "@rakazo/core";
 import {
+  CALL_ECHO_GUARD_MS,
   callClientNonce,
   callRunStatus,
   callTurn,
   createCallEnding,
   createCallReplySpeech,
   createCallSendTracker,
+  createCallThreadGuard,
   createInterimBargeIn,
   errorStatus,
   isActive,
   isApprovalAskBlock,
   isCallBargeIn,
+  isChatMovedError,
   isFarewell,
   isRunTerminalEvent,
   isRunWorking,
@@ -63,14 +66,6 @@ export interface CallState {
 }
 
 /**
- * Quiet gap between the last audio frame and opening the microphone.
- * ponytail: one fixed delay for every room and output device; make it adaptive only
- * if a measured tail actually outruns it.
- */
-export const ECHO_GUARD_MS = 600;
-/** Longest sign-out waits for pending hang-ups while the session still exists. */
-export const SIGN_OUT_HANG_UP_MS = 3_000;
-/**
  * The last signed-in user a tab confirmed. Signing in elsewhere sends no Better Auth message,
  * so other tabs learn of a new account from this key's storage event.
  */
@@ -88,10 +83,8 @@ let callId = "";
 let pickup: AbortController | null = null;
 /** The bot's opening is playing: nothing else is spoken and the mic waits for it. */
 let openingPending = false;
-/** Requests for this call that must persist before its server-side hang-up. */
+/** Requests for this call that must persist before its server-side hang-up, and the hang-ups. */
 const callSends = createCallSendTracker();
-/** Server-side hang-ups still waiting on sends or in flight. */
-const hangUps = new Set<Promise<void>>();
 /** Bumped when the session ends: a hang-up still queued then would run signed out or as someone else. */
 let sessionEpoch = 0;
 let transcribe: boolean | undefined;
@@ -100,6 +93,11 @@ let autoLanguage = false;
 /** The caller's latest choice, taken up the next time the microphone opens. */
 let chosenAutoLanguage = false;
 let thread: ThreadSnapshot | null = null;
+type CallTurnReceipt =
+  | Awaited<ReturnType<typeof rpc.threads.answer>>
+  | Awaited<ReturnType<typeof rpc.threads.send>>;
+/** The chat the call began in; a turn is refused once the bot moves this person to another. */
+let callThread = createCallThreadGuard({ onFeedLost: () => undefined });
 let feed: {
   controller: AbortController;
   load: () => Promise<ThreadSnapshot | null>;
@@ -181,11 +179,22 @@ export function startCall(call: {
   autoLanguage?: boolean;
   /** The bot called and the user picked up: no ringing, and the bot speaks first. */
   answered?: { callId: string; opening: string };
+  /** The chat the call was placed from; a turn after the bot moves this person elsewhere ends it. */
+  threadId?: string;
 }): void {
   if (leaving) return;
   endCall();
   prepareCallAudio();
   callId = call.answered?.callId ?? newClientId();
+  const startedCallId = callId;
+  // The bot switched between shared and private chats: this call's chat is no longer the
+  // person's, so nothing more is said into it.
+  callThread = createCallThreadGuard({
+    threadId: call.threadId,
+    onFeedLost: () => {
+      if (callId === startedCallId) endCall();
+    },
+  });
   transcribe = call.transcribe;
   autoLanguage = call.autoLanguage ?? callAutoLanguage.get();
   chosenAutoLanguage = autoLanguage;
@@ -301,9 +310,7 @@ export function endCall(): void {
         ...(durationSeconds === undefined ? {} : { durationSeconds }),
       });
     };
-    const closed = callSends.closeAfterSends(closingCallId, closeServerCall);
-    hangUps.add(closed);
-    void closed.then(() => hangUps.delete(closed));
+    void callSends.closeAfterSends(closingCallId, closeServerCall);
   }
   dropCall();
 }
@@ -370,21 +377,14 @@ function reloadForNewSession(): void {
 }
 
 /**
- * Hangs up while the session still exists, waiting at most `SIGN_OUT_HANG_UP_MS` for pending
+ * Hangs up while the session still exists, waiting at most `CALL_HANG_UP_WAIT_MS` for pending
  * sends and hang-ups. Hang-ups still queued after that are dropped: by the time they run, the
  * cookie they send may belong to no one or to another user. The page is left right after.
  */
 export async function endCallBeforeSignOut(): Promise<void> {
   leaving = true;
   endCall();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    Promise.all(hangUps),
-    new Promise((resolve) => {
-      timer = setTimeout(resolve, SIGN_OUT_HANG_UP_MS);
-    }),
-  ]);
-  clearTimeout(timer);
+  await callSends.closesSettled();
   sessionEpoch += 1;
 }
 
@@ -553,6 +553,7 @@ function speakFarewell(payload: Record<string, unknown>) {
 
 function commit(next: ThreadSnapshot | null) {
   if (!next) return null;
+  callThread.recordThreadId(next.threadId);
   const nextRuns = [...(next.activeRuns ?? []), ...(next.run ? [next.run] : [])];
   for (const run of [...(thread?.activeRuns ?? []), ...(thread?.run ? [thread.run] : [])]) {
     if (
@@ -583,7 +584,7 @@ function guardThenListen() {
   guardTimer = setTimeout(() => {
     guardTimer = null;
     void listen();
-  }, ECHO_GUARD_MS);
+  }, CALL_ECHO_GUARD_MS);
 }
 
 async function listen() {
@@ -703,7 +704,7 @@ async function handleTranscript(text: string) {
   let releasePendingSend: () => void = () => undefined;
   try {
     const clientNonce = callClientNonce(turnCallId);
-    const sendRequest =
+    const sendRequest = callThread.run<CallTurnReceipt>((expectedThreadId) =>
       turn.kind === "answer"
         ? rpc.threads.answer({
             botId,
@@ -711,16 +712,19 @@ async function handleTranscript(text: string) {
             messageId: turn.messageId,
             answer: turn.answer,
             clientNonce,
+            expectedThreadId,
           })
         : turn.kind === "follow_up"
-          ? rpc.threads.followUp({ botId, text, clientNonce })
-          : rpc.threads.send({ botId, clientNonce, text });
+          ? rpc.threads.followUp({ botId, text, clientNonce, expectedThreadId })
+          : rpc.threads.send({ botId, clientNonce, text, expectedThreadId }),
+    );
     releasePendingSend = callSends.track(turnCallId, sendRequest);
     const receipt = await sendRequest;
     if (!state || state.botId !== botId || callId !== turnCallId) return;
     if ("runId" in receipt) awaitedRunId = receipt.runId;
   } catch (error) {
-    if (!state || state.botId !== botId || callId !== turnCallId) return;
+    // The call guard already ended a call whose chat moved.
+    if (!state || state.botId !== botId || callId !== turnCallId || isChatMovedError(error)) return;
     awaitingReply = false;
     set({ caption: errorText(error, t`Could not send that`) });
     void listen();

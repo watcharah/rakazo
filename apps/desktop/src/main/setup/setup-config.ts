@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { DesktopSetup, DesktopStackProbeResponse } from "@rakazo/contracts";
 import { parseServerHeaders } from "@rakazo/contracts";
 import { isLoopbackHost, normalizeServerUrl } from "@rakazo/contracts/network-host";
+import { isAbortError, isTimeoutError } from "@rakazo/core";
 import { errorDetail, t } from "../i18n.js";
 
 /** Keeps a translated failure detail when available, otherwise describes the network error. */
@@ -192,8 +193,7 @@ export function resolveStartupTarget(input: {
 
 /** Turns a network failure into something a person can act on. */
 export function probeFailureMessage(error: unknown): string {
-  const name = error instanceof Error ? error.name : "";
-  if (name === "TimeoutError" || name === "AbortError") {
+  if (isTimeoutError(error) || isAbortError(error)) {
     return t("Timed out reaching that address.");
   }
 

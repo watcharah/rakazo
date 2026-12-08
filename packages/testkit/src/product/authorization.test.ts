@@ -823,6 +823,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["autoReview/set"],
       ["spaceSettings/overrides"],
       ["spaceSettings/setOverride"],
+      ["spacePolicy/get"],
+      ["spacePolicy/save"],
       ["links/favicon"],
       ["runs/list"],
       ["paymentWallet/status"],

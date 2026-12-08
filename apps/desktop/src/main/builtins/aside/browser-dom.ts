@@ -1,12 +1,12 @@
 import type { BrowserSnapshotNode } from "@rakazo/adapters/panel-browser";
 import { bestEffort } from "@rakazo/logging";
 
-export interface BrowserDebugger {
+interface BrowserDebugger {
   isAttached(): boolean;
   attach(version?: string): void;
   sendCommand(method: string, params?: object, sessionId?: string): Promise<unknown>;
 }
-export type BrowserFrame = { id: string; sessionId?: string; contextId: number };
+type BrowserFrame = { id: string; sessionId?: string; contextId: number };
 export type BrowserRef = { backendNodeId: number; frame: BrowserFrame; role: string; name: string };
 type AxNode = {
   ignored?: boolean;
