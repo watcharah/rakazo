@@ -140,6 +140,10 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   bot_deletions: bySpace,
   bot_email_addresses: { space: `"botId" IN (${SPACE_BOTS})` },
   bot_email_messages: bySpace,
+  email_labels: bySpace,
+  bot_email_message_labels: {
+    space: `"messageId" IN (SELECT m.id FROM bot_email_messages m WHERE m."spaceId" = ANY($1))`,
+  },
   bot_email_sends: { space: `"botId" IN (${SPACE_BOTS})` },
   bot_mcp_servers: bySpace,
   bot_secrets: { space: IN_SPACES, secrets: [{ column: "ciphertext", recordId: rowId }] },
@@ -197,8 +201,15 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   member_memory_revisions: {
     space: `"documentId" IN (SELECT d.id FROM member_memory_documents d WHERE d."spaceId" = ANY($1))`,
   },
+  memory_suggestions: bySpace,
   artifacts: bySpace,
   pages: bySpace,
+  sidebar_pins: bySpace,
+  collections: bySpace,
+  collection_records: bySpace,
+  collection_record_keys: bySpace,
+  collection_record_relations: bySpace,
+  collection_record_activities: bySpace,
   page_versions: { space: `"pageId" IN (${SPACE_PAGES})` },
   page_images: { space: `"pageId" IN (${SPACE_PAGES})` },
   page_grants: { space: `"pageId" IN (${SPACE_PAGES})` },
@@ -340,6 +351,10 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   deployment_settings: { skip: INSTALL },
   integration_provider_configs: { skip: INSTALL },
   plugin_submissions: { skip: INSTALL },
+  bot_template_shares: {
+    skip: "a shared template is listed by the admins who reviewed it; share again on the destination",
+    ...leftWith(`"botId" IN (${SPACE_BOTS})`),
+  },
   _prisma_migrations: { skip: INSTALL },
   // Made by the migration runner only once it holds back a deferred migration.
   _deferred_migrations: { skip: INSTALL, optional: true },

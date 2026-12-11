@@ -26,7 +26,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { BotEmailAddressField } from "../../../components/BotEmailAddressField";
 import { ComputerHomeVersions } from "../../../components/computers/ComputerHomeVersions";
-import { ErrorBoundary, SectionLoadFailed } from "../../../components/ErrorBoundary";
+import { ErrorBoundary, lazyOverlay, SectionLoadFailed } from "../../../components/ErrorBoundary";
 import { PagesList } from "../../../components/pages/PagesList";
 import { botProfilePatch } from "../../../lib/bots/bot-profile-patch";
 import { offerComposerText } from "../../../lib/composer/composer-draft";
@@ -48,7 +48,9 @@ import {
   ToolsGroup,
   VoiceRow,
 } from "./bot-settings-sections";
+import { BrowserRoutingSetting } from "./browser-routing-setting";
 import { InstructionSettings } from "./instruction-settings";
+import { MemorySuggestionsSection } from "./memory-suggestions-section";
 
 const ScratchpadSection = lazyComponent(() =>
   import("../../space/ScratchpadSection").then((module) => module.ScratchpadSection),
@@ -56,6 +58,11 @@ const ScratchpadSection = lazyComponent(() =>
 
 const KnowledgeSection = lazyComponent(() =>
   import("../../space/KnowledgeSection").then((module) => module.KnowledgeSection),
+);
+const ShareBotTemplateDialog = lazyOverlay(() =>
+  import("../../../components/bot-templates/share-bot-template-dialog").then(
+    (module) => module.ShareBotTemplateDialog,
+  ),
 );
 
 /** The fields saved together as soon as one changes, in the order their saved snapshot keeps them. */
@@ -191,6 +198,7 @@ export function BotSettings({
   )
     setChangedBefore(changed);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
   useEffect(() => {
     if (!settingsOpen || !modelFocusPending.current) return;
     modelFocusPending.current = false;
@@ -598,6 +606,11 @@ export function BotSettings({
               >
                 <Trans>Export</Trans>
               </DropdownMenuItem>
+              {me?.templateSharingEnabled && bot.ownerId === me.userId ? (
+                <DropdownMenuItem onClick={() => setSharing(true)}>
+                  <Trans>Share as template</Trans>
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem variant="destructive" onClick={onClear}>
                 <Trans>Clear conversation</Trans>
               </DropdownMenuItem>
@@ -650,8 +663,7 @@ export function BotSettings({
           ) : null}
         </div>
         <div className="space-y-6">
-          {/* Off in private chats, so the panel shows no computer to wake. */}
-          {computer && bot.conversationMode !== "private" ? (
+          {computer ? (
             <PanelSection label={<Trans>Computer</Trans>}>{computer}</PanelSection>
           ) : null}
           {routines ? (
@@ -694,6 +706,7 @@ export function BotSettings({
             <ScratchpadSection botId={bot.id} conversationMode={bot.conversationMode} />
           </Suspense>
         </ErrorBoundary>
+        <MemorySuggestionsSection key={bot.id} botId={bot.id} />
         <div className="mt-6" data-testid="bot-settings-advanced">
           <SectionHeading variant="label" className="flex min-h-6 items-center">
             <button
@@ -749,6 +762,7 @@ export function BotSettings({
               />
               {/* Read only once the settings are open: listing versions reads object storage. */}
               {settingsOpen ? <ComputerHomeVersions botId={bot.id} /> : null}
+              {settingsOpen ? <BrowserRoutingSetting key={bot.id} botId={bot.id} /> : null}
               {changed.readAloud ? (
                 <SwitchRow
                   id={`${ids}-auto-speak`}
@@ -861,6 +875,11 @@ export function BotSettings({
         </div>
         {error ? <p className="mt-2 text-body-sm text-destructive">{error}</p> : null}
       </div>
+      {sharing ? (
+        <Suspense fallback={null}>
+          <ShareBotTemplateDialog botId={bot.id} onClose={() => setSharing(false)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

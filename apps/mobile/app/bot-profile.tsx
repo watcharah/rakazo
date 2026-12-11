@@ -48,7 +48,12 @@ function BotProfileScreen() {
     computerRead.isFetchedAfterMount && !computerRead.isError ? computerRead.data : null;
   const name = displayName(bot?.name ?? nameParam, t`Bot`);
   const { routines } = useBotRoutines(botId);
-  const actions = useBotProfileActions(botId, name);
+  const me = useScreenQuery(rpcQuery("me")).data;
+  const actions = useBotProfileActions(
+    botId,
+    name,
+    Boolean(me?.templateSharingEnabled && bot?.ownerId === me.userId),
+  );
   // The chat list's Silence notifications saves the same setting.
   const notify = useNotifyOnFinish(botId, bot?.notifyOnFinish ?? true, (error) =>
     Alert.alert(t`Could not update notifications`, errorText(error, t`Try again.`)),
@@ -91,30 +96,27 @@ function BotProfileScreen() {
         />
       </View>
       <SettingsGroup>
-        {/* Off in private chats, so the profile shows no computer to open. */}
-        {bot?.conversationMode === "private" ? null : (
-          <SettingsRow
-            key="computer"
-            accessibilityRole="button"
-            chevron="right"
-            title={t`Computer`}
-            leading={
-              <NativeSymbol
-                ios="desktopcomputer"
-                android="desktop-outline"
-                color={tokens.mutedForeground}
-              />
-            }
-            value={
-              computer?.state === "running"
-                ? t`Running`
-                : computer?.state === "suspended"
-                  ? t`Asleep`
-                  : undefined
-            }
-            onPress={() => router.push({ pathname: "/computer", params: { botId, name } })}
-          />
-        )}
+        <SettingsRow
+          key="computer"
+          accessibilityRole="button"
+          chevron="right"
+          title={t`Computer`}
+          leading={
+            <NativeSymbol
+              ios="desktopcomputer"
+              android="desktop-outline"
+              color={tokens.mutedForeground}
+            />
+          }
+          value={
+            computer?.state === "running"
+              ? t`Running`
+              : computer?.state === "suspended"
+                ? t`Asleep`
+                : undefined
+          }
+          onPress={() => router.push({ pathname: "/computer", params: { botId, name } })}
+        />
         <SettingsRow
           key="routines"
           accessibilityRole="button"

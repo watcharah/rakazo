@@ -57,6 +57,7 @@ import {
 } from "../routines/routine-triggers.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { listPiCatalog, scriptedCatalogEntry } from "../runtime/pi/models/pi-models.js";
+import { MIN_REDACTED_HIDDEN_VALUE_EVERY_RUN } from "../secrets/vault/vault-redaction.js";
 import type { ScheduleToolDeps } from "./schedule-tools.js";
 import {
   compactScheduleInput,
@@ -1048,7 +1049,7 @@ export async function createChildRoutine(
   // is not the approved one.
   const linked = approved?.chat
     ? await deps.prisma.messagingIdentity.findUnique({
-        where: { botId: child.id },
+        where: { botId_userId: { botId: child.id, userId: child.userId } },
         select: { provider: true },
       })
     : null;
@@ -1332,8 +1333,12 @@ export function credentialField(
   fields: Record<string, unknown>,
   secrets: readonly string[],
 ): string | undefined {
+  // A shorter value, such as a command variable set to `dev`, also appears in ordinary words.
+  const credentials = secrets.filter(
+    (secret) => secret.length >= MIN_REDACTED_HIDDEN_VALUE_EVERY_RUN,
+  );
   const field = Object.entries(fields).find(
-    ([, value]) => typeof value === "string" && redactSecrets(value, [...secrets]) !== value,
+    ([, value]) => typeof value === "string" && redactSecrets(value, credentials) !== value,
   )?.[0];
   return field ? `${field} cannot contain credentials.` : undefined;
 }

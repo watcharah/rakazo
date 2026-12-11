@@ -39,6 +39,7 @@ export default function PageTextEditor({
     undefined,
     initial.readerState,
     false,
+    false,
     t`Page text`,
     edits,
   );

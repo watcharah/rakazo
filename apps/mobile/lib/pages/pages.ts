@@ -200,6 +200,8 @@ export async function pageDocument(
   options: {
     reply?: boolean;
     ask?: boolean;
+    /** The screen answers the page's live source reads. */
+    live?: boolean;
     review?: boolean;
     editText?: string;
     textEdits?: PageTextEdit[];

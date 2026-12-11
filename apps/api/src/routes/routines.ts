@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { routineJobKey, routineWakeupJob } from "@rakazo/adapter-kit";
 import {
-  botEventRoutines,
+  botsWithEventRoutines,
   eventFiltersAfterUpdate,
   firstWatchCheck,
   hasRoutineEvents,
@@ -127,9 +127,7 @@ export function routinesRoutes(ctx: RouterContext) {
       throw new ClientError("BAD_REQUEST", "This routine can't use your computer.");
     }
     const [otherEventRoutines, thread, skills] = await Promise.all([
-      deps.prisma.routine.count({
-        where: { ...botEventRoutines([routine.botId]), id: { not: routine.id } },
-      }),
+      botsWithEventRoutines(deps.prisma, [routine.botId], routine.id),
       routine.threadId
         ? deps.prisma.thread.findUnique({
             where: { id: routine.threadId },
@@ -146,7 +144,7 @@ export function routinesRoutes(ctx: RouterContext) {
       inChat: routine.inChat,
       watch: routine.watch,
       groupThread: Boolean(thread?.groupId),
-      botEventRoutines: routine.eventTriggered || otherEventRoutines > 0,
+      botEventRoutines: routine.eventTriggered || otherEventRoutines.size > 0,
       current: fingerprint,
     });
     if (refused === "event_routines") {
@@ -403,6 +401,12 @@ export function routinesRoutes(ctx: RouterContext) {
           watch?.kind === "mcp" &&
           previousWatch?.kind === "mcp" &&
           stableStringify(watch.mcpEvent) === stableStringify(previousWatch.mcpEvent);
+        // A restock watch of the same page and variant keeps the stock it last saw.
+        const sameRestockTarget =
+          watch?.kind === "restock" &&
+          previousWatch?.kind === "restock" &&
+          watch.url === previousWatch.url &&
+          watch.variant === previousWatch.variant;
         if (input.watch && !sameMcpEvent) await validateWatch(input.watch, context.actor, bot);
         if (
           crons.length === 0 &&
@@ -577,7 +581,9 @@ export function routinesRoutes(ctx: RouterContext) {
               ...(input.watch === undefined
                 ? {}
                 : { watch: (input.watch as Prisma.InputJsonValue | null) ?? Prisma.DbNull }),
-              ...(watchChanged && !sameMcpEvent ? { watchState: Prisma.DbNull } : {}),
+              ...(watchChanged && !sameMcpEvent && !sameRestockTarget
+                ? { watchState: Prisma.DbNull }
+                : {}),
               ...(writesSchedule ? { nextRunAt } : {}),
               ...(endChanged ? { endsAt } : {}),
             },

@@ -106,9 +106,14 @@ function fakeSerializingPrisma(initialInUse = 0) {
           }),
           count: vi.fn(
             async (args: {
-              where: { id?: string; bots?: { some?: { id?: { not?: string } } } };
+              where: {
+                id?: string;
+                bots?: { some?: { id?: { not?: string } } };
+                OR?: [{ bots: { some: { id?: { not?: string } } } }, unknown];
+              };
             }) => {
-              const excludeBot = args.where.bots?.some?.id?.not;
+              const excludeBot =
+                args.where.bots?.some?.id?.not ?? args.where.OR?.[0].bots.some.id?.not;
               let used = 0;
               for (const [key, bots] of refs) {
                 if (args.where.id && rows.get(key)?.id !== args.where.id) continue;

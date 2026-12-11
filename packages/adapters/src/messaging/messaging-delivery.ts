@@ -6,6 +6,7 @@ import {
   BOT_MESSAGE_MAX_HOPS,
   botMessageHopExhausted,
   chatAppAskText,
+  chatAppCardText,
   chatAppTakeoverText,
   nextBotMessageHop,
   pageLink,
@@ -20,16 +21,19 @@ import {
   CrossSpaceCommunicationBlockedError,
   createThreadMessageInTransaction,
   crossSpaceCommunicationAllowed,
+  isPrivateBot,
   JsonColumnMismatchError,
   readJsonColumn,
   readMessageBlocks,
   reportJsonColumnOnce,
   runAsSystem,
   SpaceDeletionInProgressError,
+  sharedBotMessagingIdentity,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
 import { z } from "zod";
+import { isExactNoResponse } from "../runs/assembly/silent-reply.js";
 import { loadRunOrigin } from "../runs/lifecycle/run-origin.js";
 import { isUserProgressClientNonce } from "../runs/lifecycle/user-progress.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
@@ -45,6 +49,7 @@ import { attributedReply, splitOutboundBody } from "./messaging-platforms.js";
 import type { TeamChatReply } from "./team-chat/team-chat-delivery.js";
 import { loadTeamChatReply } from "./team-chat/team-chat-delivery.js";
 import { resolveMessagingThreadId } from "./team-chat/team-chat-messaging.js";
+import { teamChatBroadcastKeyPrefix } from "./team-chat/team-chat-tools.js";
 
 const SteeringDeliveryProof = z.object({ externalSafe: z.boolean().optional() });
 
@@ -81,7 +86,7 @@ export class MessagingDelivery extends MessagingOutboundQueue {
         where: { id: runId },
         include: {
           sourceMessage: true,
-          bot: { select: { name: true } },
+          bot: { select: { name: true, conversationMode: true } },
           thread: {
             select: { memberUserId: true, externalConversation: { select: { botId: true } } },
           },
@@ -243,21 +248,22 @@ export class MessagingDelivery extends MessagingOutboundQueue {
       botId: string;
       userId: string;
       status: string;
-      thread?: { memberUserId?: string | null } | null;
+      bot: { conversationMode: string };
+      thread: { memberUserId: string | null };
     },
     progress: boolean,
     onlyAsks = false,
     unsolicited = false,
   ): Promise<OutboundLane | undefined> {
+    // The linked DM is one person's chat: the owner's for a shared chat, the member's for their
+    // private chat. Another member's run on this bot, such as a reply to their message_bot, stays
+    // in the app instead of reaching that person's chat app.
+    const member = run.thread.memberUserId;
+    if (!member && isPrivateBot(run.bot)) return undefined;
     const identity = await this.deps.prisma.messagingIdentity.findUnique({
-      where: { botId: run.botId },
+      where: { botId_userId: { botId: run.botId, userId: member ?? run.userId } },
     });
-    // The linked DM is one person's chat. In a shared Space another member's run on this bot, such
-    // as a reply to their message_bot, stays in the app instead of reaching that person's chat app.
     if (!identity || identity.userId !== run.userId) return undefined;
-    // Another member's private chat with the bot never reaches the linked person's chat app.
-    const member = run.thread?.memberUserId;
-    if (member && member !== identity.userId) return undefined;
     const platform = await this.resolvePlatform(identity.provider);
     if (unsolicited && platform?.capabilities.replyOnly) return undefined;
     const messages = await this.deps.prisma.message.findMany({
@@ -271,6 +277,7 @@ export class MessagingDelivery extends MessagingOutboundQueue {
     const rowsByMessage = messages.map((message) => {
       const body = extractText(onlyAsks ? askBlocks(message) : message.blocks, linkedPages, {
         asks,
+        appCards: true,
         pageLink: this.pageLink(run.spaceId, platform),
         appUrl:
           this.deps.webOrigin &&
@@ -347,7 +354,7 @@ export class MessagingDelivery extends MessagingOutboundQueue {
     channelBlock: Extract<MessageBlock, { kind: "channel_message" }>,
   ): Promise<OutboundLane | undefined> {
     const { prisma } = this.deps;
-    const identity = await prisma.messagingIdentity.findUnique({ where: { botId: run.botId } });
+    const identity = await sharedBotMessagingIdentity(prisma, run.botId);
     // A deactivated person's bot neither posts to the group nor reaches its other bots.
     if (!identity || (await accountDeactivated(prisma, identity.userId))) return undefined;
     const channel = await prisma.messagingChannel.findUnique({
@@ -440,6 +447,12 @@ export class MessagingDelivery extends MessagingOutboundQueue {
           where: { id: peer.identityId! },
         });
         if (!peerIdentity || (await accountDeactivated(prisma, peerIdentity.userId))) continue;
+        const peerBot = await prisma.bot.findUnique({
+          where: { id: peerIdentity.botId },
+          select: { name: true, userId: true },
+        });
+        // Group posts reach the bot's owner alone; a member's link reaches only their own chat.
+        if (peerBot?.userId !== peerIdentity.userId) continue;
         if (!(await crossSpaceCommunicationAllowed(prisma, identity.botId, peerIdentity.botId)))
           continue;
         // A private bot takes the post in its linked owner's own chat, as a direct message.
@@ -450,10 +463,6 @@ export class MessagingDelivery extends MessagingOutboundQueue {
         };
         const firstThread = await linkedChatThread(prisma, linked);
         if (!firstThread) continue;
-        const peerBot = await prisma.bot.findUnique({
-          where: { id: peerIdentity.botId },
-          select: { name: true },
-        });
         const block: MessageBlock = {
           kind: "channel_message",
           provider: identity.provider,
@@ -465,15 +474,18 @@ export class MessagingDelivery extends MessagingOutboundQueue {
           hop,
         };
         const clientNonce = `messaging-peer:${message.id}:${peerIdentity.botId}`;
-        const mentioned = peerBot?.name
-          ? new RegExp(`@${escapeRegExp(peerBot.name)}\\b`, "i").test(text)
-          : false;
+        const mentioned = new RegExp(`@${escapeRegExp(peerBot.name)}\\b`, "i").test(text);
         const stillLinked = async (tx: Prisma.TransactionClient, threadId: string) => {
           if (!(await isLinkedChat(tx, { ...linked, threadId }))) throw new OwnerChatMovedError();
         };
-        const deliver = async (peerThreadId: string, allowRetry: boolean): Promise<void> => {
+        const deliver = async (
+          peerThread: { id: string; memberUserId: string | null },
+          allowRetry: boolean,
+        ): Promise<void> => {
+          const peerThreadId = peerThread.id;
           try {
-            if (mentioned && !botMessageHopExhausted(hop)) {
+            // A private chat's answer stays in the app, never the group, so a mention is context.
+            if (mentioned && !peerThread.memberUserId && !botMessageHopExhausted(hop)) {
               const sent = await events
                 .sendUserMessage({
                   spaceId: peerIdentity.spaceId,
@@ -537,10 +549,10 @@ export class MessagingDelivery extends MessagingOutboundQueue {
             // Moved again during the retry: fail so the job delivers it once the chat settles.
             if (!(error instanceof OwnerChatMovedError) || !allowRetry) throw error;
             const moved = await linkedChatThread(prisma, linked);
-            if (moved) await deliver(moved.id, false);
+            if (moved) await deliver(moved, false);
           }
         };
-        await deliver(firstThread.id, true);
+        await deliver(firstThread, true);
       }
     }
   }
@@ -560,7 +572,7 @@ export class MessagingDelivery extends MessagingOutboundQueue {
       id: string;
       kind: string;
       replyThreadId: string | null;
-      externalConversation: { provider: string; conversationId: string };
+      externalConversation: { id: string; provider: string; conversationId: string };
     };
   }): Promise<OutboundLane | undefined> {
     const message = run.externalMessage;
@@ -574,9 +586,27 @@ export class MessagingDelivery extends MessagingOutboundQueue {
     const reply =
       run.status === "completed" ? await loadTeamChatReply(this.deps.prisma, run.id) : undefined;
     const ambient = message.kind === "ambient";
+    const { provider } = message.externalConversation;
+    // A run that already broadcast its answer may end without more to say in the thread.
+    const answeredByBroadcast =
+      run.status === "completed" &&
+      !ambient &&
+      isSilentReply(this.teamChatReplyText(reply, run, provider, true)) &&
+      (await this.deps.prisma.messagingOutbound.count({
+        where: {
+          idempotencyKey: {
+            startsWith: teamChatBroadcastKeyPrefix(message.externalConversation.id, run.id),
+          },
+          status: "sent",
+          providerHandle: { not: null },
+        },
+        take: 1,
+      })) > 0;
     const body =
       run.status === "completed"
-        ? this.teamChatReplyText(reply, run, message.externalConversation.provider, ambient)
+        ? answeredByBroadcast
+          ? ""
+          : this.teamChatReplyText(reply, run, provider, ambient)
         : ambient
           ? ""
           : `${run.bot.name} could not complete that request. Open Rakazo for details.`;
@@ -849,13 +879,15 @@ function linkedPageIds(messages: readonly { blocks: unknown }[]): Set<string> {
 /**
  * The text other channels get. A page card cannot travel, so a page the reply does not name goes
  * as its title. With `asks`, for a 1:1 chat, a pending question or takeover request goes as text
- * too, so the person learns the bot is waiting on them.
+ * too, so the person learns the bot is waiting on them. With `appCards`, also for a 1:1 chat, a
+ * connected app's card goes as a line pointing to it in the app.
  */
 function extractText(
   blocks: unknown,
   linkedPages: ReadonlySet<string>,
   options: {
     asks?: boolean;
+    appCards?: boolean;
     appUrl?: string | undefined;
     pageLink?: PageLinker | undefined;
   } = {},
@@ -871,6 +903,7 @@ function extractText(
           const ask = chatAppAskText(block as MessageBlock, options.appUrl);
           return ask ? [ask] : [];
         }
+        if (options.appCards && block?.kind === "app") return [chatAppCardText(options.appUrl)];
         if (options.asks && block?.kind === "computer") {
           const takeover = chatAppTakeoverText(block as Parameters<typeof chatAppTakeoverText>[0]);
           return takeover ? [takeover] : [];
@@ -887,4 +920,9 @@ function extractText(
     )
     .join("\n")
     .trim();
+}
+
+/** A reply with nothing to say: empty, or only the no-response sentinel. */
+function isSilentReply(text: string): boolean {
+  return !text || isExactNoResponse(text);
 }

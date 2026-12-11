@@ -47,6 +47,7 @@ it("keeps a JSX text draft when the viewer is rebuilt for another theme", async 
       undefined,
       undefined,
       false,
+      false,
       "Page text",
       draft,
     ).document;

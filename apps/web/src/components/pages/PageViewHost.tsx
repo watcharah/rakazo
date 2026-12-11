@@ -5,7 +5,7 @@ import { Button } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePageStateSaver } from "../../lib/pages/page-state";
 import type { PageSession } from "../../lib/pages/pages";
@@ -16,6 +16,7 @@ import {
   useMedia,
   usePageDocument,
   usePageSession,
+  usePageSourceReader,
   useReviewedPageContent,
 } from "../../lib/pages/pages";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
@@ -34,7 +35,7 @@ const SHEET = "(pointer: coarse) and (min-width: 900px)";
 const DOCK_CLEARANCE = 72;
 
 /** The page named in the URL, full screen over the chat with the chat's composer docked. */
-export function PageViewHost({
+export const PageViewHost = memo(function PageViewHost({
   actions,
 }: {
   actions?: (page: PageDetail, close: () => void) => ReactNode;
@@ -60,7 +61,7 @@ export function PageViewHost({
       actions={actions}
     />
   ) : null;
-}
+});
 
 /** The same authorized reader and toolbar, beside the chat instead of over it. */
 export function PagePane({
@@ -140,6 +141,7 @@ function OpenPage({
     pageId !== null &&
     page.data?.abilities.includes("ask") === true &&
     pageAskChat(page.data) !== null;
+  const readSource = usePageSourceReader(rpc, pageId === null ? undefined : page.data);
   const viewer = usePageDocument(
     content,
     sheet && !inline ? "background" : "card",
@@ -149,6 +151,7 @@ function OpenPage({
     undefined,
     savedState,
     askChat,
+    true,
   );
   const [shareOpen, setShareOpen] = useState(false);
   const link = useQuery({
@@ -270,6 +273,7 @@ function OpenPage({
       onAsk={
         data && askChat ? (text) => askPageBot(rpc, data, text, asking.current?.signal) : undefined
       }
+      onSource={readSource}
       onSaveState={savedState ? readerState.save : undefined}
       share={
         data ? (
