@@ -51,6 +51,9 @@ addEventListener("message", (event) => {
       parent.postMessage({ type: data.type, id: data.id }, "*");
     } else if (data && data.type === "rakazo-page:state" && data.values && typeof data.values === "object") {
       parent.postMessage({ type: data.type, values: data.values }, "*");
+    } else if (data && data.type === "rakazo-page:text-edits" && Array.isArray(data.edits) && data.edits.length <= 500) {
+      const edits = data.edits.map((edit) => ({ path: edit?.path, before: edit?.before, after: edit?.after }));
+      parent.postMessage({ type: data.type, edits, dirty: data.dirty !== false }, "*");
     } else if (data && data.type === "rakazo-page:height" && Number.isFinite(data.height)) {
       const dimensions = { type: data.type, height: data.height };
       if (Number.isFinite(data.scrollHeight) && data.scrollHeight >= 0) {
